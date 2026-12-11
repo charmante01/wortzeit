@@ -1,5 +1,7 @@
 # Wortzeit
 
+**[Try Wortzeit online](https://chimerical-pavlova-0f45bf.netlify.app)**
+
 Wortzeit is a German vocabulary trainer for Russian speakers. It uses a learner’s review history to decide which due words to practise first. The app runs in the browser and saves progress on the device.
 
 ## Try it locally
