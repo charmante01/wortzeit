@@ -4,6 +4,12 @@
 
 Wortzeit is a German vocabulary trainer for Russian speakers. It uses a learner’s review history to decide which due words to practise first. The app runs in the browser and saves progress on the device.
 
+## Screenshots
+
+![Wortzeit desktop study view with translation, example sentence and pronunciation controls](docs/screenshots/desktop.png)
+
+<img src="docs/screenshots/mobile.png" alt="Wortzeit mobile study view" width="320">
+
 ## Try it locally
 
 Open `web/index.html` directly, or run the following from the repository root and open [the study page](http://localhost:8000/web/).
