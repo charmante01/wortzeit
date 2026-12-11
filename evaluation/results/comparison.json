@@ -1,0 +1,71 @@
+{
+  "selected": "v1",
+  "test": {
+    "v1": {
+      "rows": 145261,
+      "observed": 0.8953316967373917,
+      "predicted": 0.8917325538335926,
+      "bias_pp": -0.3599142903799035,
+      "log_loss": 0.32814635239805523,
+      "rmse": 0.2741142413260092,
+      "mae": 0.17476665888926332,
+      "attempt_weighted_log_loss": 0.30488713414713914
+    },
+    "v2": {
+      "rows": 145261,
+      "observed": 0.8953316967373917,
+      "predicted": 0.8917325538335926,
+      "bias_pp": -0.3599142903799035,
+      "log_loss": 0.32814635239805523,
+      "rmse": 0.2741142413260092,
+      "mae": 0.17476665888926332,
+      "attempt_weighted_log_loss": 0.30488713414713914
+    }
+  },
+  "loss_difference_v2_minus_v1": {
+    "replicates": 2000,
+    "learners": 3327,
+    "mean": 0.0,
+    "percentile_95": [
+      0.0,
+      0.0
+    ]
+  },
+  "training_coverage": {
+    "typical_delta_days_min": 0.0011111111111111111,
+    "typical_delta_days_max": 218.48176990740754,
+    "observed_delta_days_min": 1.1574074074074073e-05,
+    "observed_delta_days_max": 464.945625,
+    "typical_history_seen_max": 101,
+    "observed_history_seen_max": 2201,
+    "typical_word_length_min": 2,
+    "typical_word_length_max": 13,
+    "minimum_pos_train_rows": 100,
+    "pos_train_counts": {
+      "n": 519670,
+      "det": 177535,
+      "vblex": 155556,
+      "prn": 97640,
+      "adj": 55583,
+      "adv": 30455,
+      "pr": 23737,
+      "vbhaver": 22990,
+      "vbser": 21701,
+      "vbmod": 16193,
+      "*sf": 12567,
+      "ij": 9989,
+      "num": 7566,
+      "rel": 2268,
+      "cnjcoo": 2216,
+      "@ij:auf_wiedersehen": 1000,
+      "@ij:bis_bald": 998,
+      "cnjsub": 983,
+      "cnjadv": 886,
+      "preadv": 841,
+      "np": 765,
+      "vaux": 689,
+      "pprep": 240,
+      "ord": 4
+    }
+  }
+}

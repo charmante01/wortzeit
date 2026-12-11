@@ -1,0 +1,14 @@
+{
+  "train": {
+    "rows": 1162072,
+    "source_row_sha256": "86b6135bba7d1a8d19a28b2c483769f329087306151aa39c16931e4ea4a50879"
+  },
+  "validation": {
+    "rows": 145264,
+    "source_row_sha256": "ab08253adb85ce65ae22ace76a0f35c6452ecbe76b29f00fd636a688f1781fb6"
+  },
+  "test": {
+    "rows": 145261,
+    "source_row_sha256": "0a1af96c9deeb261ee964e6ef6c8d0ab245f45751a86e56e399ace6e5a152455"
+  }
+}

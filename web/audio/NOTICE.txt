@@ -1,0 +1,8 @@
+Wortzeit German pronunciation
+
+The WAV files were synthesized from the app's flashcards with Piper 2023.11.14-2
+and the de_DE-thorsten-low voice. The source dataset is Thorsten-Voice (CC0).
+Voice information:
+https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/de/de_DE/thorsten/low/MODEL_CARD
+Piper release:
+https://github.com/rhasspy/piper/releases/tag/2023.11.14-2

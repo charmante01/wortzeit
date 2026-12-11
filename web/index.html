@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6ef">
+  <title>Wortzeit — немецкие карточки</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="model-parameters.js"></script>
+  <script defer src="cards.js"></script>
+  <script defer src="level-cards.js"></script>
+  <script defer src="study.js"></script>
+  <script defer src="dictionary-audio.js"></script>
+  <script defer src="pronunciation.js"></script>
+  <script defer src="profile-state.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#today"><span class="brand-mark" aria-hidden="true">W</span><span>Wortzeit<small>Немецкие карточки</small></span></a>
+      <nav aria-label="Разделы">
+        <a href="#today" data-page="today"><span aria-hidden="true">◷</span>Сегодня</a>
+        <a href="#deck" data-page="deck"><span aria-hidden="true">▤</span>Мои слова</a>
+        <a href="#progress" data-page="progress"><span aria-hidden="true">▥</span>Прогресс</a>
+      </nav>
+      <div class="sidebar-note"><span aria-hidden="true">●</span> <span id="storage-mode">История хранится в браузере</span></div>
+    </aside>
+
+    <main id="main">
+      <p id="notice" class="notice" role="status" hidden></p>
+
+      <section id="today" aria-labelledby="today-title">
+        <header class="study-header">
+          <div><p id="today-date" class="eyebrow"></p><h1 id="today-title">Повторить сегодня</h1></div>
+          <button id="undo-review" class="button secondary undo-button" type="button" aria-label="Отменить ответ" title="Отменить ответ" disabled><span class="undo-icon" aria-hidden="true">↶</span><span class="undo-text">Отменить ответ</span></button>
+        </header>
+        <div class="study-layout">
+          <div>
+            <div class="study-toolbar">
+              <label class="study-pack"><span>Колода</span><select id="study-pack" aria-label="Колода занятия"></select></label>
+              <div class="direction-field">
+                <span>Направление</span>
+                <div class="direction-toggle" role="group" aria-label="Направление карточек">
+                  <button type="button" data-direction="ru-de" aria-label="С русского на немецкий" aria-pressed="false">RU → DE</button>
+                  <button type="button" data-direction="de-ru" aria-label="С немецкого на русский" aria-pressed="false">DE → RU</button>
+                </div>
+              </div>
+            </div>
+            <div class="session-heading">
+              <span class="queue-summary"><span><i class="queue-dot review"></i>К повторению <strong id="review-count">0</strong></span><span><i class="queue-dot new"></i>Новые <strong id="new-count">0</strong></span><span id="retry-summary" hidden>После ошибки <strong id="retry-count">0</strong></span></span>
+              <span class="study-count">Готово <strong id="done-count">0</strong><span id="session-count"></span></span>
+            </div>
+            <progress id="session-progress" value="0" max="10" aria-label="Ход сегодняшней сессии"></progress>
+
+            <div id="card-area">
+              <button type="button" class="flashcard" id="flashcard" aria-pressed="false">
+                <span class="card-top"><span id="card-topic" class="pill"></span><span class="direction" id="card-side"></span></span>
+                <span class="swipe-label" id="swipe-label" aria-hidden="true"></span>
+                <span class="card-body"><span class="card-prompt" id="card-prompt"></span><strong id="card-main"></strong><span class="card-detail" id="card-detail"></span><span class="card-example" id="card-example" lang="de"></span></span>
+                <span id="card-cue" class="card-cue"></span>
+              </button>
+              <div class="actions">
+                <div class="grades">
+                  <button id="forgot" class="button forgot" type="button"><span>← Не вспомнил<small id="forgot-when"></small></span><kbd>1</kbd></button>
+                  <button id="remembered" class="button primary" type="button"><span>Вспомнил →<small id="remembered-when"></small></span><kbd>2</kbd></button>
+                </div>
+              </div>
+              <div id="pronunciation" class="pronunciation" hidden>
+                <button id="speak-word" class="button secondary sound-button" type="button" aria-pressed="false"><span aria-hidden="true">♪</span> Озвучить слово</button>
+                <button id="speak-example" class="button secondary sound-button" type="button" aria-pressed="false"><span aria-hidden="true">♪</span> Озвучить пример</button>
+                <p id="sound-hint" class="sound-hint" hidden>По нажатию немецкое слово ищется в Викисловаре.</p>
+                <p id="sound-status" class="sound-status" role="status" hidden></p>
+                <a id="sound-credit" class="sound-credit" target="_blank" rel="noopener noreferrer" hidden></a>
+              </div>
+              <div class="study-footer">
+                <button id="edit-current" class="text-button" type="button">Редактировать</button>
+                <button id="already-known" class="text-button" type="button" hidden>Уже знаю</button>
+              </div>
+            </div>
+            <div id="session-end" class="session-end" hidden>
+              <div class="done-icon" aria-hidden="true">✓</div><h2>На сегодня всё!</h2>
+              <p id="done-text"></p>
+              <a href="#progress" class="button primary">Посмотреть прогресс</a>
+            </div>
+            <details id="missed-today" class="missed-today" hidden>
+              <summary>Ошибки за сегодня <span id="missed-count" class="pill"></span></summary>
+              <p>Вспомни перевод и нажми на слово, чтобы проверить себя.</p>
+              <div id="missed-words"></div>
+            </details>
+            <details class="queue-details"><summary>Почему эти карточки?</summary><p id="queue-explanation"></p></details>
+            <details class="study-settings"><summary>Лимиты занятия</summary>
+              <form id="study-limits" class="limit-form">
+                <label>Карточек за день<input name="total" type="number" min="1" max="100" required></label>
+                <label>Из них новых<input name="fresh" type="number" min="0" max="100" required></label>
+                <button class="button secondary" type="submit">Применить</button>
+                <p id="limit-error" class="form-error" role="alert" hidden></p>
+              </form>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section id="deck" aria-labelledby="deck-title" hidden>
+        <header class="page-header">
+          <div><p class="eyebrow">Твоя колода</p><h1 id="deck-title">Мои слова</h1><p id="deck-caption"></p></div>
+          <button id="add-word" class="button primary" type="button">＋ Добавить слово</button>
+        </header>
+        <div id="level-packs" class="collection-grid" aria-label="Готовые колоды"></div>
+        <section class="panel library" aria-label="Список слов">
+          <div class="library-tools">
+            <label class="search-label"><span aria-hidden="true">⌕</span><input type="search" id="search" placeholder="Поиск по слову или переводу" aria-label="Поиск по слову или переводу"></label>
+            <label><select id="topic-filter" aria-label="Тема"><option value="">Все темы</option></select></label>
+            <label><select id="deck-filter" aria-label="Колода"></select></label>
+          </div>
+          <ul id="word-list" class="word-list"></ul>
+          <p id="empty-search" hidden>По этому запросу слов нет.</p>
+        </section>
+      </section>
+
+      <section id="progress" aria-labelledby="progress-title" hidden>
+        <header class="page-header"><div><p class="eyebrow">Статистика</p><h1 id="progress-title">Твой прогресс</h1><p>Здесь учитываются твои оценки «Вспомнил» и «Не вспомнил».</p></div></header>
+        <div class="metrics">
+          <section class="panel metric"><span>Всего ответов</span><strong id="total-reviews">0</strong></section>
+          <section class="panel metric"><span>Доля верных ответов</span><strong id="accuracy">—</strong></section>
+          <section class="panel metric"><span>Карточек в работе</span><strong id="learned-count">0</strong></section>
+        </div>
+        <section class="panel recent">
+          <h2>Последние ответы</h2><p id="empty-history">Ответы появятся после первой карточки.</p><ul id="recent-reviews" class="word-list"></ul>
+        </section>
+        <div class="profile-heading"><h2>Мои сборники</h2><button id="new-collection" class="button primary" type="button">＋ Создать сборник</button></div>
+        <div id="personal-packs" class="collection-grid"></div>
+        <p id="empty-collections" class="panel">Создай сборник и добавь в него слова из колоды.</p>
+        <section class="panel learned-panel" aria-labelledby="known-title">
+          <h2 id="known-title">Изученные слова <span id="known-count" class="pill">0</span></h2>
+          <p>Здесь карточки, которые ты вспомнил три раза подряд в разных занятиях.</p>
+          <p id="empty-known">Изученные слова появятся после повторений.</p>
+          <details id="known-details" hidden><summary>Показать слова</summary><ul id="known-words" class="word-list"></ul></details>
+        </section>
+        <section class="panel backup">
+          <div><h2>Копия прогресса</h2><p>Карточки, сборники и ответы хранятся в этом браузере. Файл копии можно загрузить на другом устройстве.</p></div>
+          <div class="backup-actions"><button id="export" type="button" class="button secondary">Скачать копию</button><button id="import" type="button" class="button secondary">Загрузить копию</button><button id="export-old-guest" type="button" class="button secondary" hidden>Скачать прежнюю гостевую историю</button><input hidden id="backup-file" type="file" accept=".json,application/json"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="word-dialog" aria-labelledby="form-title">
+    <form id="word-form">
+      <div class="dialog-title"><h2 id="form-title">Добавить слово</h2><button id="close-word" class="close" type="button" aria-label="Закрыть">×</button></div>
+      <label>Немецкое слово или выражение<input name="de" required maxlength="96" placeholder="der Termin" lang="de"></label>
+      <label>Перевод или подсказка<input name="ru" required maxlength="120" placeholder="назначенная встреча"></label>
+      <label>Часть речи<select name="pos"><option value="">Другое / не знаю</option><option value="n">Существительное</option><option value="vblex">Глагол</option><option value="adj">Прилагательное</option><option value="adv">Наречие</option></select></label>
+      <label>Формы или примечание <small>необязательно</small><input name="detail" maxlength="140" placeholder="die Termine" lang="de"></label>
+      <label>Пример <small>необязательно</small><input name="example" maxlength="180" placeholder="Ich habe morgen einen Termin." lang="de"></label>
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+      <button class="button primary" id="save-word" type="submit">Сохранить карточку</button>
+    </form>
+  </dialog>
+  <dialog id="collection-dialog" aria-labelledby="collection-form-title">
+    <form id="collection-form">
+      <div class="dialog-title"><h2 id="collection-form-title">Новый сборник</h2><button id="close-collection" class="close" type="button" aria-label="Закрыть">×</button></div>
+      <label>Название<input id="collection-name" required maxlength="60" placeholder="Например, слова из урока"></label>
+      <p id="collection-error" class="form-error" role="alert" hidden></p>
+      <button class="button primary" type="submit">Создать</button>
+    </form>
+  </dialog>
+  <dialog id="card-collections-dialog" aria-labelledby="card-collections-title">
+    <form id="card-collections-form">
+      <div class="dialog-title"><h2 id="card-collections-title">Сборники карточки</h2><button id="close-card-collections" class="close" type="button" aria-label="Закрыть">×</button></div>
+      <p id="card-collections-term" lang="de"></p>
+      <div id="card-collection-options"></div>
+      <button class="button primary" type="submit">Сохранить</button>
+    </form>
+  </dialog>
+</body>
+</html>

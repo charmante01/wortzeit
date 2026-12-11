@@ -1,0 +1,17 @@
+{
+  "dataset_doi": "10.7910/DVN/N8XJME",
+  "dataset_url": "https://doi.org/10.7910/DVN/N8XJME",
+  "authors_repository": "https://github.com/duolingo/halflife-regression",
+  "paper": "Settles, B. & Meeder, B. (2016). A Trainable Spaced Repetition Model for Language Learning. ACL. https://doi.org/10.18653/v1/P16-1174",
+  "retrieved_at_utc": "2026-11-20T08:44:44.876518+00:00",
+  "dataset_version": "1.0",
+  "file_id": 3091087,
+  "original_filename": "settles.acl16.learning_traces.13m.csv.gz",
+  "original_bytes": 379004009,
+  "original_md5": "0a1cae5eb7ad4b0bd9c0de91d74fcced",
+  "checksum_verified": true,
+  "license": "CC BY-NC 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+  "terms_of_use_verbatim": "This work is released under the <a href=\"https://creativecommons.org/licenses/by-nc/4.0/\">Creative Commons Attribution-NonCommercial 4.0 International License</a> (CC BY-NC 4.0).",
+  "raw_storage": "The original 379 MB archive is retained in the task work directory, not duplicated in this prepared package."
+}

@@ -40,3 +40,8 @@ Logistic regression had the lowest log loss of these models. It overestimated re
 ## Credits
 
 Burr Settles and Brendan Meeder released the [Duolingo Spaced Repetition Dataset](https://doi.org/10.7910/DVN/N8XJME) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). This project filters German learning events and creates chronological splits. The comparison uses the authors’ [half-life regression implementation](hlr-comparison/source/) under its included MIT license. The bundled German speech was generated with Piper and the Thorsten voice. [Audio credits](web/audio/NOTICE.txt)
+
+
+## Research data
+
+The 45 MB prepared dataset is available in the original local research package. It is currently absent from this repository. The browser app and Python prediction demo run with the bundled model parameters. Re-running the research notebooks requires `hlr-comparison/data/german_events.csv.gz`, matching the SHA-256 in `hlr-comparison/provenance.json`.

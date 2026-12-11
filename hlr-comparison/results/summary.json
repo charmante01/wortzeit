@@ -1,0 +1,188 @@
+{
+  "protocol": {
+    "created_utc": "2026-11-27T10:20:44.238335+00:00",
+    "primary_metric": "unweighted fractional log loss; lower is better",
+    "secondary_metrics": [
+      "MAE",
+      "RMSE",
+      "attempt-weighted log loss"
+    ],
+    "hlr_config": {
+      "lrate": 0.001,
+      "hlwt": 0.01,
+      "l2wt": 0.1,
+      "sigma": 1.0,
+      "seed": 42,
+      "epochs": 1
+    },
+    "hlr_variants": [
+      "HLR original",
+      "HLR without lexemes"
+    ],
+    "hyperparameter_search": false,
+    "logistic_baseline": "frozen previous model, not retrained",
+    "evaluation_targets": "original p_recall, no rounding or target clipping",
+    "prediction_log_guard": 1e-06,
+    "split_reference": {
+      "train": {
+        "rows": 1162072,
+        "source_row_sha256": "86b6135bba7d1a8d19a28b2c483769f329087306151aa39c16931e4ea4a50879"
+      },
+      "validation": {
+        "rows": 145264,
+        "source_row_sha256": "ab08253adb85ce65ae22ace76a0f35c6452ecbe76b29f00fd636a688f1781fb6"
+      },
+      "test": {
+        "rows": 145261,
+        "source_row_sha256": "0a1af96c9deeb261ee964e6ef6c8d0ab245f45751a86e56e399ace6e5a152455"
+      }
+    },
+    "upstream_commit": "0041df0dcd436bf1b4aa7a17a020d9c670db70d8",
+    "test_previously_used_in_project": true
+  },
+  "training": [
+    {
+      "model": "HLR original",
+      "train_rows": 1162072,
+      "weights": 3766,
+      "train_seconds": 11.351222100027371
+    },
+    {
+      "model": "HLR without lexemes",
+      "train_rows": 1162072,
+      "weights": 3,
+      "train_seconds": 10.473668499966152
+    }
+  ],
+  "validation": [
+    {
+      "model": "Logistic (frozen)",
+      "log_loss": 0.32710706295463676,
+      "MAE": 0.1740705880536605,
+      "RMSE": 0.2730103400650406,
+      "attempt_weighted_log_loss": 0.3056613387809346,
+      "mean_prediction": 0.8923272741774922,
+      "mean_observed": 0.8956955931600425
+    },
+    {
+      "model": "HLR original",
+      "log_loss": 0.5947463515674964,
+      "MAE": 0.13230438977043016,
+      "RMSE": 0.29723061624724756,
+      "attempt_weighted_log_loss": 0.5406617140672852,
+      "mean_prediction": 0.9559695830264481,
+      "mean_observed": 0.8956955931600425
+    },
+    {
+      "model": "HLR without lexemes",
+      "log_loss": 0.5965214702922675,
+      "MAE": 0.13251908114824773,
+      "RMSE": 0.29738357927306885,
+      "attempt_weighted_log_loss": 0.5419804632217238,
+      "mean_prediction": 0.9561259287041685,
+      "mean_observed": 0.8956955931600425
+    },
+    {
+      "model": "Train mean",
+      "log_loss": 0.33450674376235867,
+      "MAE": 0.17849185631596104,
+      "RMSE": 0.27578130767452763,
+      "attempt_weighted_log_loss": 0.31091711769493446,
+      "mean_prediction": 0.8921040663913148,
+      "mean_observed": 0.8956955931600425
+    },
+    {
+      "model": "Always 1",
+      "log_loss": 1.4410195296326755,
+      "MAE": 0.10430509420916119,
+      "RMSE": 0.2948247467166955,
+      "attempt_weighted_log_loss": 1.2867398967399961,
+      "mean_prediction": 0.9999990000000001,
+      "mean_observed": 0.8956955931600425
+    }
+  ],
+  "test": [
+    {
+      "model": "Logistic (frozen)",
+      "log_loss": 0.32814635239805523,
+      "MAE": 0.17476665888926332,
+      "RMSE": 0.2741142413260092,
+      "attempt_weighted_log_loss": 0.30488713414713914,
+      "mean_prediction": 0.8917325538335926,
+      "mean_observed": 0.8953316967373917
+    },
+    {
+      "model": "HLR original",
+      "log_loss": 0.5950909355968333,
+      "MAE": 0.13210569832489433,
+      "RMSE": 0.2987384057564952,
+      "attempt_weighted_log_loss": 0.5362786768282714,
+      "mean_prediction": 0.9568037979488682,
+      "mean_observed": 0.8953316967373917
+    },
+    {
+      "model": "HLR without lexemes",
+      "log_loss": 0.596743389702547,
+      "MAE": 0.13227074763398675,
+      "RMSE": 0.2988159232221409,
+      "attempt_weighted_log_loss": 0.5374741499328324,
+      "mean_prediction": 0.9569987980285958,
+      "mean_observed": 0.8953316967373917
+    },
+    {
+      "model": "Train mean",
+      "log_loss": 0.335275444244987,
+      "MAE": 0.1788084729663039,
+      "RMSE": 0.2767293295312679,
+      "attempt_weighted_log_loss": 0.3102188196278814,
+      "mean_prediction": 0.8921040663913149,
+      "mean_observed": 0.8953316967373917
+    },
+    {
+      "model": "Always 1",
+      "log_loss": 1.4460469441379058,
+      "MAE": 0.10466899023984241,
+      "RMSE": 0.295844466903542,
+      "attempt_weighted_log_loss": 1.2821729244138265,
+      "mean_prediction": 0.9999990000000002,
+      "mean_observed": 0.8953316967373917
+    }
+  ],
+  "improvement_vs_logistic": [
+    {
+      "model": "HLR original",
+      "MAE improvement, %": 24.410239822345112,
+      "log_loss improvement, %": -81.34924592273485,
+      "RMSE improvement, %": -8.98317588731189
+    },
+    {
+      "model": "HLR without lexemes",
+      "MAE improvement, %": 24.315800007484885,
+      "log_loss improvement, %": -81.85281821407308,
+      "RMSE improvement, %": -9.011455142439507
+    }
+  ],
+  "checks": {
+    "same_split_source_rows": true,
+    "strict_temporal_boundaries": true,
+    "upstream_update_checks": {
+      "False": {
+        "updates": 2048,
+        "max_weight_difference": 0.0,
+        "max_prediction_difference": 0.0,
+        "seeded_fit_matches": true
+      },
+      "True": {
+        "updates": 2048,
+        "max_weight_difference": 0.0,
+        "max_prediction_difference": 0.0,
+        "seeded_fit_matches": true
+      }
+    },
+    "logistic_max_difference_from_previous": 3.3306690738754696e-15,
+    "all_test_predictions_finite_and_bounded": true,
+    "parameters_unchanged_during_evaluation": true,
+    "time_curves_nonincreasing": true,
+    "test_rows": 145261
+  }
+}

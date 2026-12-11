@@ -1,0 +1,14 @@
+{
+  "False": {
+    "updates": 2048,
+    "max_weight_difference": 0.0,
+    "max_prediction_difference": 0.0,
+    "seeded_fit_matches": true
+  },
+  "True": {
+    "updates": 2048,
+    "max_weight_difference": 0.0,
+    "max_prediction_difference": 0.0,
+    "seeded_fit_matches": true
+  }
+}

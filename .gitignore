@@ -1,0 +1,7 @@
+__pycache__/
+.uv-cache/
+.ipynb_checkpoints/
+.venv/
+.pip-cache/
+.jupyter-runtime/
+.work/

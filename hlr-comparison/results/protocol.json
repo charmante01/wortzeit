@@ -1,0 +1,41 @@
+{
+  "created_utc": "2026-11-27T10:20:44.238335+00:00",
+  "primary_metric": "unweighted fractional log loss; lower is better",
+  "secondary_metrics": [
+    "MAE",
+    "RMSE",
+    "attempt-weighted log loss"
+  ],
+  "hlr_config": {
+    "lrate": 0.001,
+    "hlwt": 0.01,
+    "l2wt": 0.1,
+    "sigma": 1.0,
+    "seed": 42,
+    "epochs": 1
+  },
+  "hlr_variants": [
+    "HLR original",
+    "HLR without lexemes"
+  ],
+  "hyperparameter_search": false,
+  "logistic_baseline": "frozen previous model, not retrained",
+  "evaluation_targets": "original p_recall, no rounding or target clipping",
+  "prediction_log_guard": 1e-06,
+  "split_reference": {
+    "train": {
+      "rows": 1162072,
+      "source_row_sha256": "86b6135bba7d1a8d19a28b2c483769f329087306151aa39c16931e4ea4a50879"
+    },
+    "validation": {
+      "rows": 145264,
+      "source_row_sha256": "ab08253adb85ce65ae22ace76a0f35c6452ecbe76b29f00fd636a688f1781fb6"
+    },
+    "test": {
+      "rows": 145261,
+      "source_row_sha256": "0a1af96c9deeb261ee964e6ef6c8d0ab245f45751a86e56e399ace6e5a152455"
+    }
+  },
+  "upstream_commit": "0041df0dcd436bf1b4aa7a17a020d9c670db70d8",
+  "test_previously_used_in_project": true
+}

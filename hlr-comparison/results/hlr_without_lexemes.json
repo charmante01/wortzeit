@@ -1,0 +1,20 @@
+{
+  "config": {
+    "lrate": 0.001,
+    "hlwt": 0.01,
+    "l2wt": 0.1,
+    "sigma": 1.0,
+    "seed": 42,
+    "epochs": 1
+  },
+  "weights": {
+    "right": -0.01791400332248001,
+    "wrong": -0.27063735200810257,
+    "bias": 7.626044962766139
+  },
+  "feature_update_counts": {
+    "right": 1162072,
+    "wrong": 1162072,
+    "bias": 1162072
+  }
+}

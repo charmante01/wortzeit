@@ -1,0 +1,22 @@
+{
+  "config": {
+    "lrate": 0.001,
+    "hlwt": 0.01,
+    "l2wt": 0.1,
+    "sigma": 1.0,
+    "seed": 42,
+    "epochs": 1
+  },
+  "models": {
+    "HLR original": {
+      "file": "hlr_original.json",
+      "sha256": "171a86817fa3724478ac27102d1b427ae0f55ea4cc8a7e6feb09e99bc934813a"
+    },
+    "HLR without lexemes": {
+      "file": "hlr_without_lexemes.json",
+      "sha256": "65dbd2a2cf8dd6d203c3967b650f5e75108a5a94dcd3391ab7a5516f250dd326"
+    }
+  },
+  "logistic_sha256": "a9eea2f7edfaf4332004b8adc4383c003267278768b5ace3167a85b9d115477c",
+  "test_not_yet_scored_in_this_run": true
+}

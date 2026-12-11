@@ -1,0 +1,23 @@
+{
+  "same_split_source_rows": true,
+  "strict_temporal_boundaries": true,
+  "upstream_update_checks": {
+    "False": {
+      "updates": 2048,
+      "max_weight_difference": 0.0,
+      "max_prediction_difference": 0.0,
+      "seeded_fit_matches": true
+    },
+    "True": {
+      "updates": 2048,
+      "max_weight_difference": 0.0,
+      "max_prediction_difference": 0.0,
+      "seeded_fit_matches": true
+    }
+  },
+  "logistic_max_difference_from_previous": 3.3306690738754696e-15,
+  "all_test_predictions_finite_and_bounded": true,
+  "parameters_unchanged_during_evaluation": true,
+  "time_curves_nonincreasing": true,
+  "test_rows": 145261
+}

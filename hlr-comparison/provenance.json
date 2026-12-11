@@ -1,0 +1,36 @@
+{
+  "upstream_commit": "0041df0dcd436bf1b4aa7a17a020d9c670db70d8",
+  "upstream_url": "https://github.com/duolingo/halflife-regression/tree/0041df0dcd436bf1b4aa7a17a020d9c670db70d8",
+  "files": {
+    "source/experiment.py": {
+      "bytes": 11715,
+      "sha256": "3a8776a703dd42042e2c5b408858fd6f6693ce21d5a1e0a4879a17127b9135ee"
+    },
+    "source/LICENSE.md": {
+      "bytes": 1070,
+      "sha256": "74b6db539d284d6d3825057c5e3ed638e3d571e8376f34b7fd88805844cbb969"
+    },
+    "source/README.md": {
+      "bytes": 4994,
+      "sha256": "5f826cb353e271c16e67219ba8abc7dbc7d23d1ca59bd74833b429a738b38fb6"
+    },
+    "data/german_events.csv.gz": {
+      "bytes": 45448576,
+      "sha256": "5feccf804398e6881fed97d7138a01494aa0733b2f7187add306781285cff5cf"
+    },
+    "data/expected_splits.json": {
+      "bytes": 410,
+      "sha256": "ec8e3daeb6af10f8b0613c437a432e7ad468bcef66caae9432f5c9d370406db8"
+    },
+    "reference/logistic_model.json": {
+      "bytes": 3324,
+      "sha256": "a9eea2f7edfaf4332004b8adc4383c003267278768b5ace3167a85b9d115477c"
+    },
+    "reference/logistic_test_predictions.csv.gz": {
+      "bytes": 1643109,
+      "sha256": "462382c19a5918c8d875c7055531fd26985b166e4d9eb1dfaee8529df6c1acd8"
+    }
+  },
+  "created_local_date": "2026-11-27",
+  "data_note": "Existing German events and exact original split identifiers; no resampling."
+}
