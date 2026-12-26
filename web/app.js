@@ -420,8 +420,9 @@ function renderForgettingCurveSvg(svg, explanation) {
 
   visual.append(el("path", {d: areaD, fill: "var(--chart-area)", opacity: explanation.curveIllustrative ? 0.35 : 0.75}));
   visual.append(el("path", {
-    d: lineD, fill: "none", stroke: strokeColor, "stroke-width": 2.3,
+    d: lineD, fill: "none", stroke: strokeColor, "stroke-width": 2.4,
     "stroke-linecap": "round", "stroke-linejoin": "round",
+    class: strokeDash ? "" : "curve-path-live",
     ...(strokeDash ? {"stroke-dasharray": strokeDash} : {}),
   }));
 
@@ -456,6 +457,7 @@ function renderForgettingCurveSvg(svg, explanation) {
     }));
     visual.append(el("circle", {
       cx: cx.toFixed(1), cy: cy.toFixed(1), r: 5,
+      class: "curve-now-dot",
       fill: isLimited ? "var(--paper)" : "var(--neg)",
       stroke: isLimited ? "var(--neg)" : "var(--paper)",
       "stroke-width": 2,
@@ -480,12 +482,31 @@ function renderForgettingCurveSvg(svg, explanation) {
   svg.replaceChildren(...nodes);
 }
 
+function updateProbRing(probability, status) {
+  const ring = $("ml-prob-ring");
+  const arc = $("ml-prob-arc");
+  if (!ring || !arc) return;
+  const circ = 2 * Math.PI * 22;
+  if (probability === null || status === "outside_training") {
+    ring.classList.add("is-empty");
+    arc.style.strokeDashoffset = "0";
+    arc.style.stroke = "";
+    return;
+  }
+  ring.classList.remove("is-empty");
+  const clamped = Math.max(0, Math.min(1, probability));
+  arc.style.strokeDashoffset = (circ * (1 - clamped)).toFixed(2);
+  arc.style.stroke = status === "limited_support" ? "var(--pl-accent)"
+    : clamped < 0.75 ? "var(--neg)" : "var(--accent-ink)";
+}
+
 function renderMlInspector(cardItem, now, queueComp) {
   if (!cardItem) {
     $("ml-summary-prob").textContent = "";
     $("ml-summary-status").textContent = "○ Нет активной карточки";
     $("ml-summary-status").dataset.status = "outside_training";
     $("ml-prob-value").textContent = "—";
+    updateProbRing(null, "outside_training");
     $("ml-score-sub").textContent = "";
     $("ml-status-code").textContent = "outside_training";
     $("ml-flags").hidden = true;
@@ -512,6 +533,7 @@ function renderMlInspector(cardItem, now, queueComp) {
   $("ml-summary-status").textContent = STATUS_LABELS[exp.status] || exp.status;
   $("ml-summary-status").dataset.status = exp.status;
   $("ml-prob-value").textContent = displayProb;
+  updateProbRing(exp.probability, exp.status);
   $("ml-score-sub").textContent = exp.status === "in_range"
     ? "Участвует в ML-ранжировании"
     : exp.status === "limited_support"
@@ -563,7 +585,7 @@ function renderMlInspector(cardItem, now, queueComp) {
     collinearNote.hidden = !exp.contributions.some(item => item.key === "log1p_history_seen");
 
     const maxAbs = Math.max(0.25, ...exp.contributions.map(item => Math.abs(item.contribution)));
-    const rows = exp.contributions.slice().sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution)).map(item => {
+    const rows = exp.contributions.slice().sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution)).map((item, idx) => {
       const row = document.createElement("div");
       row.className = "ml-contrib-row";
 
@@ -591,6 +613,7 @@ function renderMlInspector(cardItem, now, queueComp) {
       const widthPct = Math.min(50, (Math.abs(item.contribution) / maxAbs) * 50);
       fill.className = "ml-bar-fill " + (item.contribution >= 0 ? "is-pos" : "is-neg");
       fill.style.width = widthPct.toFixed(1) + "%";
+      fill.style.animationDelay = (idx * 35) + "ms";
       track.append(zero, fill);
 
       row.append(top, track);
@@ -818,6 +841,7 @@ function renderFace() {
   } else {
     mainEl.textContent = card.ru;
   }
+  mainEl.classList.toggle("is-long", (mainEl.textContent || "").length > 18);
   $("card-detail").textContent = revealed ? card.detail : "";
   $("card-detail").lang = "de";
   $("card-example").textContent = revealed ? card.example : "";
@@ -835,6 +859,15 @@ function renderFace() {
   renderArticleDrill();
 }
 
+function triggerCardAnim(cls) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const el = $("flashcard");
+  if (!el) return;
+  el.classList.remove("is-flipping", "is-entering");
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
 function flip() {
   if (!current) return;
   const focusWillHide = revealed && (document.activeElement === $("speak-example") ||
@@ -842,23 +875,24 @@ function flip() {
   revealed = !revealed;
   if (!revealed) Pronunciation.stop();
   renderFace();
+  triggerCardAnim("is-flipping");
   announce(revealed ? "Ответ: " + (state.direction === "de-ru" ? current.card.ru : current.card.de) : "Показан вопрос");
   if (focusWillHide) $("flashcard").focus();
 }
 
-function animateSwipeExit(correct) {
+function animateSwipeExit(correct, fromSwipe = false) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       typeof flashcard.animate !== "function") return false;
 
-  const bounds = $("card-area").getBoundingClientRect();
-  const start = getComputedStyle(flashcard).transform;
+  const bounds = flashcard.getBoundingClientRect();
+  const start = fromSwipe ? getComputedStyle(flashcard).transform : "translateX(0px) rotate(0deg) scale(1)";
   const copy = flashcard.cloneNode(true);
   copy.removeAttribute("id");
   for (const element of copy.querySelectorAll("[id]")) element.removeAttribute("id");
-  copy.classList.remove("is-dragging");
+  copy.classList.remove("is-dragging", "is-flipping", "is-entering");
   copy.classList.add("swipe-exit-card");
   Object.assign(copy.style, {left: bounds.left + "px", top: bounds.top + "px",
-    width: bounds.width + "px", height: flashcard.offsetHeight + "px"});
+    width: bounds.width + "px", height: bounds.height + "px"});
 
   const layer = document.createElement("div");
   layer.className = "swipe-exit-layer";
@@ -867,12 +901,17 @@ function animateSwipeExit(correct) {
   layer.append(copy);
   document.body.append(layer);
 
-  const distance = correct ? window.innerWidth - bounds.left + 40 : -bounds.right - 40;
-  const angle = correct ? 15 : -15;
+  const distance = fromSwipe
+    ? (correct ? window.innerWidth - bounds.left + 40 : -bounds.right - 40)
+    : (correct ? 140 : -140);
+  const angle = fromSwipe ? (correct ? 14 : -14) : (correct ? 5 : -5);
+  const endTransform = fromSwipe
+    ? `translateX(${distance}px) rotate(${angle}deg)`
+    : `translateX(${distance}px) translateY(-10px) rotate(${angle}deg) scale(0.95)`;
   const exit = copy.animate([
     {transform: start, opacity: 1},
-    {transform: `translateX(${distance}px) rotate(${angle}deg)`, opacity: 0},
-  ], {duration: 260, easing: "cubic-bezier(.32,.68,.48,1)", fill: "forwards"});
+    {transform: endTransform, opacity: 0},
+  ], {duration: fromSwipe ? 260 : 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards"});
   const remove = () => layer.remove();
   exit.finished.then(remove, remove);
   return true;
@@ -896,7 +935,7 @@ function grade(correct, fromSwipe = false) {
     }
     reviews = [...state.reviews, event];
   }
-  const animate = fromSwipe && animateSwipeExit(correct);
+  const animate = animateSwipeExit(correct, fromSwipe);
   const saved = save({...state, reviews});
   if (saved) message("");
   if (fromSwipe) flashcard.classList.add("swipe-reset");
@@ -906,7 +945,8 @@ function grade(correct, fromSwipe = false) {
     flashcard.classList.remove("swipe-reset");
   }
   const next = current ? flashcard : $("session-end");
-  if (animate) next.animate([{opacity: .55}, {opacity: 1}], {duration: 180, easing: "ease-out"});
+  if (animate && current) triggerCardAnim("is-entering");
+  else if (animate) next.animate([{opacity: 0, transform: "translateY(12px)"}, {opacity: 1, transform: "translateY(0)"}], {duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)"});
   if (current) flashcard.focus({preventScroll: true});
   else next.querySelector("a").focus({preventScroll: true});
 }
@@ -1106,13 +1146,23 @@ function renderStudyHistory() {
   $("known-words").replaceChildren(...learned.map(card => wordRow(card, "Изучено")));
 }
 
+let hasNavigatedOnce = false;
 function navigate() {
   resetSwipe();
   Pronunciation.stop();
   const requested = location.hash.slice(1);
-  page = PAGES.includes(requested) ? requested : requested === "account" ? "progress" : "today";
+  const nextPage = PAGES.includes(requested) ? requested : requested === "account" ? "progress" : "today";
+  const changed = hasNavigatedOnce && nextPage !== page;
+  page = nextPage;
+  hasNavigatedOnce = true;
   for (const name of PAGES) {
-    $(name).hidden = name !== page;
+    const sec = $(name);
+    sec.hidden = name !== page;
+    sec.classList.remove("is-page-entering");
+    if (changed && name === page) {
+      void sec.offsetWidth;
+      sec.classList.add("is-page-entering");
+    }
     const nav = document.querySelector('nav a[data-page="' + name + '"]');
     if (name === page) nav.setAttribute("aria-current", "page");
     else nav.removeAttribute("aria-current");
@@ -1179,6 +1229,24 @@ function resetSwipe() {
   flashcard.style.removeProperty("--swipe-x");
   flashcard.style.removeProperty("--swipe-angle");
   $("swipe-label").textContent = "";
+}
+
+/* Subtle fine-pointer 3D tilt & studio light sheen on flashcard */
+if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  flashcard.addEventListener("pointermove", event => {
+    if (gesture?.dragging || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const rect = flashcard.getBoundingClientRect();
+    const px = (event.clientX - rect.left) / rect.width;
+    const py = (event.clientY - rect.top) / rect.height;
+    flashcard.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
+    flashcard.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+    flashcard.style.setProperty("--tilt-x", ((0.5 - py) * 3.2).toFixed(2) + "deg");
+    flashcard.style.setProperty("--tilt-y", ((px - 0.5) * 3.8).toFixed(2) + "deg");
+  });
+  flashcard.addEventListener("pointerleave", () => {
+    flashcard.style.removeProperty("--tilt-x");
+    flashcard.style.removeProperty("--tilt-y");
+  });
 }
 
 flashcard.addEventListener("pointerdown", event => {
@@ -1540,6 +1608,14 @@ $("theme-toggle").addEventListener("click", () => {
   applyTheme(next);
   try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore private-mode quota */ }
 });
+const openMlBtn = $("open-ml-from-card");
+if (openMlBtn) {
+  openMlBtn.addEventListener("click", () => {
+    const insp = $("ml-inspector");
+    insp.open = true;
+    insp.querySelector("summary")?.focus();
+  });
+}
 
 for (const dlg of document.querySelectorAll("dialog")) {
   dlg.addEventListener("click", event => {

@@ -82,16 +82,16 @@
         <div class="study-layout">
           <div class="study-stage">
             <div class="study-toolbar">
-              <label class="study-pack"><span>Колода</span><select id="study-pack" aria-label="Колода занятия"></select></label>
+              <label class="study-pack"><span class="sr-only">Колода</span><select id="study-pack" aria-label="Колода занятия"></select></label>
               <div class="direction-field">
-                <span>Направление</span>
+                <span class="sr-only">Направление</span>
                 <div class="direction-toggle" role="group" aria-label="Направление карточек">
                   <button type="button" data-direction="ru-de" aria-label="С русского на немецкий" aria-pressed="false">RU → DE</button>
                   <button type="button" data-direction="de-ru" aria-label="С немецкого на русский" aria-pressed="false">DE → RU</button>
                 </div>
               </div>
               <div class="article-mode-field">
-                <span>Артикли</span>
+                <span class="sr-only">Артикли</span>
                 <button id="article-mode-toggle" class="mode-switch" type="button" role="switch" aria-checked="false" aria-label="Режим проверки артикля der / die / das">
                   <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
                   <span class="switch-label">der / die / das</span>
@@ -100,23 +100,26 @@
             </div>
 
             <div id="card-area">
-              <button type="button" class="flashcard" id="flashcard" aria-pressed="false">
-                <span class="card-top">
-                  <span class="card-meta-left">
-                    <span id="card-topic" class="card-topic"></span>
-                    <span id="card-gender" class="gender-tag" hidden></span>
+              <div class="card-stack">
+                <button type="button" class="flashcard" id="flashcard" aria-pressed="false">
+                  <span class="card-top">
+                    <span class="card-meta-left">
+                      <span id="card-topic" class="card-topic"></span>
+                      <span id="card-gender" class="gender-tag" hidden></span>
+                    </span>
+                    <span class="direction" id="card-side"></span>
                   </span>
-                  <span class="direction" id="card-side"></span>
-                </span>
-                <span class="swipe-label" id="swipe-label" aria-hidden="true"></span>
-                <span class="card-body">
-                  <span class="card-prompt" id="card-prompt"></span>
-                  <strong id="card-main"></strong>
-                  <span class="card-detail" id="card-detail"></span>
-                  <span class="card-example" id="card-example" lang="de"></span>
-                </span>
-                <span id="card-cue" class="card-cue"></span>
-              </button>
+                  <span class="swipe-label" id="swipe-label" aria-hidden="true"></span>
+                  <span class="card-body">
+                    <span class="card-prompt" id="card-prompt"></span>
+                    <strong id="card-main"></strong>
+                    <span class="card-rule" aria-hidden="true"></span>
+                    <span class="card-detail" id="card-detail"></span>
+                    <span class="card-example" id="card-example" lang="de"></span>
+                  </span>
+                  <span id="card-cue" class="card-cue"></span>
+                </button>
+              </div>
 
               <div id="article-drill" class="article-drill" hidden>
                 <div class="article-drill-row">
@@ -186,8 +189,16 @@
               <div class="ml-inspector-body">
                 <div class="ml-overview">
                   <div class="ml-score-block">
-                    <span class="ml-label">Оценка p(recall)</span>
-                    <strong id="ml-prob-value" class="ml-prob-big">—</strong>
+                    <div class="ml-score-ring-row">
+                      <svg id="ml-prob-ring" class="ml-prob-ring" viewBox="0 0 56 56" aria-hidden="true">
+                        <circle class="ring-track" cx="28" cy="28" r="22"></circle>
+                        <circle id="ml-prob-arc" class="ring-arc" cx="28" cy="28" r="22"></circle>
+                      </svg>
+                      <div>
+                        <span class="ml-label">p(recall)</span>
+                        <strong id="ml-prob-value" class="ml-prob-big">—</strong>
+                      </div>
+                    </div>
                     <span id="ml-score-sub" class="ml-score-sub"></span>
                   </div>
                   <div class="ml-status-block">
@@ -254,7 +265,8 @@
               <img class="studio-art" src="assets/studio-accent.webp" width="480" height="270" fetchpriority="high" alt="">
               <div class="studio-art-copy">
                 <p class="studio-art-lead">Ранжирование на устройстве</p>
-                <p class="studio-art-desc">Логистическая регрессия оценивает риск забывания прямо в браузере и поднимает уязвимые слова выше в очереди повторения. Нажми <kbd>I</kbd> для разбора модели.</p>
+                <p class="studio-art-desc">Логистическая регрессия оценивает риск забывания прямо в браузере и поднимает уязвимые слова выше в очереди повторения.</p>
+                <button id="open-ml-from-card" class="studio-open-btn" type="button">Открыть разбор модели <span aria-hidden="true">→</span></button>
               </div>
             </div>
           </aside>

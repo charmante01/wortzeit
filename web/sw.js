@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "wortzeit-offline-v3";
+const CACHE_NAME = "wortzeit-offline-v4";
 const CORE_ASSETS = [
   "./",
   "./index.html",
