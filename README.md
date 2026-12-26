@@ -53,3 +53,16 @@ Burr Settles and Brendan Meeder released the [Duolingo Spaced Repetition Dataset
 ## Research data
 
 The 45 MB prepared dataset is available in the original local research package. It is currently absent from this repository. The browser app and Python prediction demo run with the bundled model parameters. Re-running the research notebooks requires `hlr-comparison/data/german_events.csv.gz`, matching the SHA-256 in `hlr-comparison/provenance.json`.
+
+## Testing
+
+```sh
+python demo.py
+python web/sync_model.py --check
+pytest -v
+node --test tests/web.test.mjs
+```
+
+## License
+
+Code in this repository is licensed under the [MIT License](LICENSE). Third-party dataset and audio attributions are listed in the Credits section above and in [web/audio/NOTICE.txt](web/audio/NOTICE.txt).

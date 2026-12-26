@@ -1,0 +1,6 @@
+*.ipynb linguist-documentation
+web/model-parameters.js linguist-generated
+evaluation/results/** linguist-generated
+hlr-comparison/results/** linguist-generated
+hlr-comparison/reference/** linguist-generated
+hlr-comparison/data/** linguist-vendored
