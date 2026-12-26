@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install evaluation and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pandas scipy pytest
+      - name: Verify standard-library demo and model sync
+        run: |
+          python demo.py
+          python web/sync_model.py --check
+      - name: Run pytest suite
+        run: pytest -v
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run web smoke tests
+        run: node --test tests/web.test.mjs
