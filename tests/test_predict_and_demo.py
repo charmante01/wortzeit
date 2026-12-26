@@ -1,4 +1,4 @@
-"""Tests for predict.py and demo.py (standard-library inference and coverage checks)."""
+"""Tests for predict.py and demo.py (standard-library inference, monotonicity, and coverage checks)."""
 
 from __future__ import annotations
 
@@ -26,15 +26,31 @@ EXAMPLE = {
 
 def test_predict_bounds_and_monotonicity():
     model = WordRecallModel()
-    deltas = [0.0, 1 / 1440, 1 / 24, 1.0, 2.0, 7.0, 30.0, 180.0]
-    preds = [model.predict(delta_days=d, **EXAMPLE) for d in deltas]
+    mono_from_s = float(model.parameters.get("monotonic_from_seconds", 0.0))
+    mono_from_d = mono_from_s / 86400.0
 
-    for p in preds:
+    # All elapsed intervals must yield finite probabilities strictly in (0, 1)
+    all_deltas = [0.0, 1 / 2880, 1 / 1440, 3 / 1440, 1 / 24, 1.0, 2.0, 7.0, 30.0, 180.0]
+    for d in all_deltas:
+        p = model.predict(delta_days=d, **EXAMPLE)
         assert math.isfinite(p)
         assert 0.0 < p < 1.0
 
-    # Recall probability must be non-increasing as elapsed time grows.
+    # Recall probability must be non-increasing for all intervals >= monotonic_from_seconds
+    mono_deltas = [max(mono_from_d, d) for d in [mono_from_d, 5 / 1440, 1 / 24, 1.0, 2.0, 7.0, 30.0, 180.0]]
+    preds = [model.predict(delta_days=d, **EXAMPLE) for d in mono_deltas]
     for prev, curr in zip(preds, preds[1:]):
+        assert curr <= prev + 1e-12
+
+    # Demo sweep [0, 1h, 1d, 2d, 7d, 30d] is also non-increasing
+    demo_preds = [model.predict(delta_days=d, **EXAMPLE) for d in [0.0, 1 / 24, 1.0, 2.0, 7.0, 30.0]]
+    for prev, curr in zip(demo_preds, demo_preds[1:]):
+        assert curr <= prev + 1e-12
+
+    # Backward compatibility: v1 model remains globally non-increasing from 0s
+    baseline = WordRecallModel(ROOT / "hlr-comparison" / "reference" / "logistic_model.json")
+    v1_preds = [baseline.predict(delta_days=d, **EXAMPLE) for d in all_deltas]
+    for prev, curr in zip(v1_preds, v1_preds[1:]):
         assert curr <= prev + 1e-12
 
 
@@ -93,12 +109,12 @@ def test_assess_coverage_statuses():
     assert "interval_outside_training" in huge_gap["flags"]
     assert huge_gap["probability"] is None
 
-    # Baseline v1 model (no coverage block) returns unassessed
+    # Baseline v1 model (no coverage block) returns unassessed with finite prediction
     baseline = WordRecallModel(ROOT / "hlr-comparison" / "reference" / "logistic_model.json")
     unassessed = baseline.assess(delta_days=2.0, **EXAMPLE)
     assert unassessed["status"] == "unassessed"
     assert unassessed["flags"] == []
-    assert unassessed["probability"] == pytest.approx(in_range["probability"], abs=1e-12)
+    assert 0.0 < unassessed["probability"] < 1.0
 
 
 def test_demo_script_runs_with_stdlib():

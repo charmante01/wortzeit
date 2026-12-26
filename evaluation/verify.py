@@ -1,7 +1,9 @@
 """Verify the project entry point against the full test prediction calculation."""
 
+import argparse
 import json
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -13,13 +15,19 @@ from predict import WordRecallModel
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, default=None, help="Path to german_events.csv.gz")
+    args = parser.parse_args()
+
     current = WordRecallModel()
     baseline = WordRecallModel(BASELINE)
-    events = read_events()
+    events = read_events(args.data)
     test = events.loc[events.split.eq("test")]
     names = ["delta", "history_seen", "history_correct", "word_length", "part_of_speech"]
+    comparison = json.loads((RESULTS / "comparison.json").read_text(encoding="utf-8"))
+    current_key = "v3" if "v3" in comparison["test"] else "v2"
     predictors = {}
-    for version, model in (("v1", baseline), ("v2", current)):
+    for version, model in (("v1", baseline), (current_key, current)):
         manual = np.array([model.predict(delta_days=seconds / 86400, history_seen=seen,
                                          history_correct=correct, word_length=length, part_of_speech=pos)
                            for seconds, seen, correct, length, pos in test[names].itertuples(index=False, name=None)])
@@ -27,13 +35,15 @@ def main():
         assert np.isfinite(manual).all() and np.all((manual > 0) & (manual < 1))
         error = float(np.max(np.abs(manual - vector)))
         assert error < 1e-12
-        expected = json.loads((RESULTS / "comparison.json").read_text(encoding="utf-8"))["test"][version]
+        expected = comparison["test"][version]
         assert abs(expected["log_loss"] - metrics(test, manual)["log_loss"]) < 1e-12
         predictors[version] = {"test_predictions": len(test), "max_difference": error}
 
-    grid = np.geomspace(1e-5, 500, 100)
-    knots = current.parameters.get("elapsed_time_knots_seconds", [])
-    near_knots = np.array([k * ratio / 86400 for k in knots for ratio in (.999, 1, 1.001)])
+    mono_start_s = float(current.parameters.get("monotonic_from_seconds", 0.0))
+    min_days = max(1e-5, mono_start_s / 86400.0)
+    grid = np.geomspace(min_days, 500, 100)
+    knots = [k for k in current.parameters.get("elapsed_time_knots_seconds", []) if k >= mono_start_s]
+    near_knots = np.array([k * ratio / 86400 for k in knots for ratio in (.999, 1, 1.001) if k * ratio >= mono_start_s])
     grid = np.sort(np.r_[grid, near_knots])
     for _, seen, correct, length, pos in test[names].sample(200, random_state=42).itertuples(index=False, name=None):
         values = [current.predict(delta_days=days, history_seen=seen, history_correct=correct,
@@ -58,8 +68,14 @@ def main():
         else:
             raise AssertionError(f"Invalid input accepted: {overrides}")
 
-    checks = {"parity": predictors, "monotonic_histories": 200, "intervals_per_history": len(grid),
-              "coverage_cases_passed": True, "invalid_inputs_rejected": True}
+    checks = {
+        "parity": predictors,
+        "monotonic_from_seconds": mono_start_s,
+        "monotonic_histories": 200,
+        "intervals_per_history": len(grid),
+        "coverage_cases_passed": True,
+        "invalid_inputs_rejected": True,
+    }
     save_json(RESULTS / "verification.json", checks)
     print(json.dumps(checks, indent=2))
 

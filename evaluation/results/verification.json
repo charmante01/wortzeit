@@ -4,13 +4,14 @@
       "test_predictions": 145261,
       "max_difference": 2.220446049250313e-16
     },
-    "v2": {
+    "v3": {
       "test_predictions": 145261,
-      "max_difference": 2.220446049250313e-16
+      "max_difference": 4.440892098500626e-16
     }
   },
+  "monotonic_from_seconds": 180.0,
   "monotonic_histories": 200,
-  "intervals_per_history": 100,
+  "intervals_per_history": 117,
   "coverage_cases_passed": true,
   "invalid_inputs_rejected": true
 }

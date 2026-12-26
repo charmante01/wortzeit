@@ -1,5 +1,6 @@
 {
-  "selected": "v1",
+  "selected": "pwl_interactions_v3",
+  "test_previously_used_in_project": true,
   "test": {
     "v1": {
       "rows": 145261,
@@ -14,21 +15,49 @@
     "v2": {
       "rows": 145261,
       "observed": 0.8953316967373917,
-      "predicted": 0.8917325538335926,
-      "bias_pp": -0.3599142903799035,
-      "log_loss": 0.32814635239805523,
-      "rmse": 0.2741142413260092,
-      "mae": 0.17476665888926332,
-      "attempt_weighted_log_loss": 0.30488713414713914
+      "predicted": 0.8917081633199957,
+      "bias_pp": -0.3623533417395963,
+      "log_loss": 0.3267851085918398,
+      "rmse": 0.27355454729528833,
+      "mae": 0.17404491882625706,
+      "attempt_weighted_log_loss": 0.3038271576598907
+    },
+    "v3": {
+      "rows": 145261,
+      "observed": 0.8953316967373917,
+      "predicted": 0.8917081633199957,
+      "bias_pp": -0.3623533417395963,
+      "log_loss": 0.3267851085918398,
+      "rmse": 0.27355454729528833,
+      "mae": 0.17404491882625706,
+      "attempt_weighted_log_loss": 0.3038271576598907
     }
+  },
+  "loss_difference_v3_minus_v1": {
+    "replicates": 2000,
+    "learners": 3327,
+    "mean": -0.001361243806215496,
+    "percentile_95": [
+      -0.001828741599431336,
+      -0.0008989397285551729
+    ]
   },
   "loss_difference_v2_minus_v1": {
     "replicates": 2000,
     "learners": 3327,
-    "mean": 0.0,
+    "mean": -0.001361243806215496,
     "percentile_95": [
-      0.0,
-      0.0
+      -0.001828741599431336,
+      -0.0008989397285551729
+    ]
+  },
+  "loss_difference_lt1m_v3_minus_v1": {
+    "replicates": 2000,
+    "learners": 105,
+    "mean": -0.12265884333739592,
+    "percentile_95": [
+      -0.22022663697365957,
+      -0.04390456423483135
     ]
   },
   "training_coverage": {
