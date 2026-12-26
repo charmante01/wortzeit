@@ -1,12 +1,12 @@
 {
-  "name": "Wortzeit — German Vocabulary Trainer",
+  "name": "Wortzeit — Немецкие карточки",
   "short_name": "Wortzeit",
-  "description": "Offline-first German vocabulary flashcards with client-side ML recall prioritization.",
+  "description": "German vocabulary trainer with in-browser ML recall prioritization and offline study.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f6ef",
-  "theme_color": "#254b38",
+  "background_color": "#F4F5F7",
+  "theme_color": "#16336B",
   "lang": "ru",
   "icons": [
     {
@@ -19,7 +19,7 @@
       "src": "icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "icons/icon-512.png",

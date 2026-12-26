@@ -16,6 +16,8 @@ def test_web_index_assets_and_starter_audio_exist():
         "manifest.webmanifest",
         "icons/icon.svg",
         "icons/icon-192.png",
+        "assets/studio-accent.webp",
+        "assets/session-complete.webp",
         "styles.css",
         "model-parameters.js",
         "cards.js",

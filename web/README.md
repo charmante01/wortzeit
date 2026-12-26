@@ -16,7 +16,7 @@ Then open [http://127.0.0.1:8000/web/](http://127.0.0.1:8000/web/).
 
 - **Directions:** Switch between **RU -> DE** and **DE -> RU** at the top of the study screen. Each card tracks a separate review history per translation direction.
 - **Reveal, audio & shortcuts:** Click/tap the card or press `Space` to flip. Swipe left, press `ArrowLeft`, or press `1` for missed; swipe right, press `ArrowRight`, or press `2` for remembered. Press `R` to replay German word audio and `I` to toggle the ML Inspector. Each grading button displays the next scheduled interval.
-- **Editorial Light & Dark themes:** Switch between the sage-tinted rag-paper light theme and an APCA-verified dark slate-pine night reading theme from the sidebar toggle (stored separately under `wortzeit:theme` without affecting backup exports).
+- **Editorial Light & Dark themes:** Switch between the Bauhaus architectural porcelain light theme and the APCA-verified *Berlin Midnight* dark reading theme from the top-bar toggle (stored separately under `wortzeit:theme` without affecting backup exports).
 - **Undo & inline editing:** Click **Отменить** or press `Ctrl+Z` to undo the latest review from today. Cards can be edited or marked as already known directly from the study screen.
 - **Deck library:** Includes 160 built-in cards (40 starter cards plus 120 level cards split evenly across A1, A2, and B1) with DaF gender color coding (`der` blue, `die` crimson, `das` pine-teal, `pl.` ochre) across the dictionary list, custom cards, and custom study collections.
 

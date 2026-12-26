@@ -254,13 +254,13 @@ function applyTheme(theme) {
   const dark = theme === "dark";
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", dark ? "#121614" : "#254b38");
+  if (meta) meta.setAttribute("content", dark ? "#0B0E14" : "#16336B");
   const btn = $("theme-toggle");
   if (btn) {
     btn.setAttribute("aria-pressed", String(dark));
     btn.setAttribute("aria-label", dark ? "Включить светлую тему" : "Переключить тёмную тему");
     $("theme-icon").textContent = dark ? "☀" : "☾";
-    $("theme-label").textContent = dark ? "Светлая тема" : "Ночная тема";
+    $("theme-label").textContent = dark ? "Светлая" : "Ночная";
   }
 }
 
@@ -416,7 +416,7 @@ function renderForgettingCurveSvg(svg, explanation) {
   const lineD = pts.map(([x, y], i) => (i === 0 ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
   const areaD = lineD + ` L${pts.at(-1)[0].toFixed(1)} ${(padT + plotH).toFixed(1)} L${pts[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
   const strokeDash = explanation.curveIllustrative ? "2 4" : explanation.status === "limited_support" ? "6 4" : null;
-  const strokeColor = explanation.curveIllustrative ? "var(--muted)" : "var(--pine-ink)";
+  const strokeColor = explanation.curveIllustrative ? "var(--muted)" : "var(--accent-ink)";
 
   visual.append(el("path", {d: areaD, fill: "var(--chart-area)", opacity: explanation.curveIllustrative ? 0.35 : 0.75}));
   visual.append(el("path", {
@@ -456,7 +456,7 @@ function renderForgettingCurveSvg(svg, explanation) {
     }));
     visual.append(el("circle", {
       cx: cx.toFixed(1), cy: cy.toFixed(1), r: 5,
-      fill: isLimited ? "var(--chart-bg)" : "var(--neg)",
+      fill: isLimited ? "var(--paper)" : "var(--neg)",
       stroke: isLimited ? "var(--neg)" : "var(--paper)",
       "stroke-width": 2,
     }));
@@ -1549,12 +1549,12 @@ for (const dlg of document.querySelectorAll("dialog")) {
 
 /* Offline status indicator & PWA Service Worker registration */
 function updateConnectionBadge() {
-  const note = document.querySelector(".sidebar-note");
+  const note = $("connection-badge") || document.querySelector(".sidebar-note");
   const mode = $("storage-mode");
   if (!note || !mode) return;
   const offline = navigator.onLine === false;
   note.classList.toggle("is-offline", offline);
-  mode.textContent = offline ? "Офлайн-режим · данные в браузере" : "История хранится в браузере";
+  mode.textContent = offline ? "Офлайн · локально" : "Локально в браузере";
 }
 window.addEventListener("online", updateConnectionBadge);
 window.addEventListener("offline", updateConnectionBadge);
