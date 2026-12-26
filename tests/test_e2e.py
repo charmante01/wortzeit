@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 playwright = pytest.importorskip("playwright.sync_api")
+expect = playwright.expect
 sync_playwright = playwright.sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,33 +112,33 @@ def test_wortzeit_e2e_user_journeys(web_server: str, tmp_path: Path):
 
         # 1. Start session, reveal card, answer Remembered, Undo
         page.goto(f"{web_server}/index.html", wait_until="networkidle")
-        assert page.locator("#flashcard").is_visible()
-        assert page.locator("#done-count").inner_text() == "0"
+        expect(page.locator("#flashcard")).to_be_visible()
+        expect(page.locator("#done-count")).to_have_text("0")
         page.locator("#flashcard").click()
-        assert page.locator("#flashcard").get_attribute("aria-pressed") == "true"
+        expect(page.locator("#flashcard")).to_have_attribute("aria-pressed", "true")
         page.locator("#remembered").click()
-        assert page.locator("#done-count").inner_text() == "1"
-        assert not page.locator("#undo-review").is_disabled()
+        expect(page.locator("#done-count")).to_have_text("1")
+        expect(page.locator("#undo-review")).to_be_enabled()
         page.locator("#undo-review").click()
-        assert page.locator("#done-count").inner_text() == "0"
-        assert "отменён" in page.locator("#notice").inner_text().lower()
+        expect(page.locator("#done-count")).to_have_text("0")
+        expect(page.locator("#notice")).to_contain_text("отменён", ignore_case=True)
 
         # 2. Switch direction (RU -> DE to DE -> RU)
         page.locator('[data-direction="de-ru"]').click()
-        assert page.locator('[data-direction="de-ru"]').get_attribute("aria-pressed") == "true"
-        assert page.locator("#card-main").get_attribute("lang") == "de"
+        expect(page.locator('[data-direction="de-ru"]')).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#card-main")).to_have_attribute("lang", "de")
 
         # 3. Article practice mode on German noun
         page.locator("#article-mode-toggle").click()
-        assert page.locator("#article-mode-toggle").get_attribute("aria-checked") == "true"
-        assert page.locator("#article-drill").is_visible()
+        expect(page.locator("#article-mode-toggle")).to_have_attribute("aria-checked", "true")
+        expect(page.locator("#article-drill")).to_be_visible()
         # Card front should mask article as "___ <stem>"
-        assert page.locator("#card-main").inner_text().startswith("___ ")
+        expect(page.locator("#card-main")).to_contain_text("___ ")
         # Starter-1 is "der Termin" -> click "der"
         page.locator('#article-drill [data-article="der"]').click()
-        assert page.locator("#article-feedback").is_visible()
-        assert "Верно" in page.locator("#article-feedback").inner_text()
-        assert "der Termin" in page.locator("#card-main").inner_text()
+        expect(page.locator("#article-feedback")).to_be_visible()
+        expect(page.locator("#article-feedback")).to_contain_text("Верно")
+        expect(page.locator("#card-main")).to_contain_text("der Termin")
 
         # 4. Seed real backward-compatible v1 history & verify ML Inspector + Queue Reordering
         backup = _legacy_v1_backup_with_due_cards()
@@ -146,43 +147,41 @@ def test_wortzeit_e2e_user_journeys(web_server: str, tmp_path: Path):
 
         # ML model must rank starter-3 ("die Wohnung") #1 ahead of earlier-due starter-1 ("der Termin")
         page.locator("#ml-inspector summary").click()
-        assert page.locator("#ml-inspector").evaluate("el => el.open") is True
-        prob_text = page.locator("#ml-prob-value").inner_text()
-        assert "%" in prob_text
-        assert page.locator("#ml-status-code").inner_text() == "in_range"
-        assert page.locator("#ml-contributions .ml-contrib-row").count() == 7
+        expect(page.locator("#ml-inspector")).to_have_attribute("open", "")
+        expect(page.locator("#ml-prob-value")).to_contain_text("%")
+        expect(page.locator("#ml-status-code")).to_have_text("in_range")
+        expect(page.locator("#ml-contributions .ml-contrib-row")).to_have_count(7)
         assert page.locator("#forgetting-curve-svg path").count() >= 2
         queue_rows = page.locator("#ml-queue-body tr")
-        assert queue_rows.count() == 3
-        first_row_text = queue_rows.nth(0).inner_text()
-        assert "die Wohnung" in first_row_text
-        assert "↑ +2" in first_row_text
+        expect(queue_rows).to_have_count(3)
+        expect(queue_rows.nth(0)).to_contain_text("die Wohnung")
+        expect(queue_rows.nth(0)).to_contain_text("↑ +2")
 
         # 5. Deck search with umlaut helper (ü) + Add custom word with umlaut helper (ä)
         page.locator('nav a[data-page="deck"]').click()
-        assert page.locator("#deck").is_visible()
+        expect(page.locator("#deck")).to_be_visible()
         page.locator('#search-umlauts [data-char="ü"]').click()
-        assert page.locator("#search").input_value() == "ü"
+        expect(page.locator("#search")).to_have_value("ü")
         assert page.locator("#word-list li").count() > 0
 
         page.locator("#add-word").click()
-        assert page.locator("#word-dialog").is_visible()
+        expect(page.locator("#word-dialog")).to_be_visible()
         de_input = page.locator('#word-form input[name="de"]')
         de_input.fill("der B")
         page.locator('#word-umlauts [data-char="ä"]').click()
         de_input.type("cker")
-        assert de_input.input_value() == "der Bäcker"
+        expect(de_input).to_have_value("der Bäcker")
         page.locator('#word-form input[name="ru"]').fill("пекарь")
         page.locator('#word-form select[name="pos"]').select_option("n")
         page.locator("#save-word").click()
-        assert not page.locator("#word-dialog").is_visible()
-        assert "der Bäcker" in page.locator("#word-list").inner_text()
+        expect(page.locator("#word-dialog")).to_be_hidden()
+        expect(page.locator("#word-list")).to_contain_text("der Bäcker")
 
         # 6. CSV / TSV bulk import + JSON export & import round-trip
         page.locator('nav a[data-page="progress"]').click()
-        assert page.locator("#progress").is_visible()
+        expect(page.locator("#progress")).to_be_visible()
         page.locator("#open-csv-import").click()
-        assert page.locator("#csv-dialog").is_visible()
+        expect(page.locator("#csv-dialog")).to_be_visible()
         sample_csv = (
             "de,ru,pos,detail,example\n"
             "der Zug,поезд,n,die Züge,Der Zug kommt pünktlich.\n"
@@ -190,12 +189,11 @@ def test_wortzeit_e2e_user_journeys(web_server: str, tmp_path: Path):
             "der Termin,назначенная встреча / приём,n,,\n"
         )
         page.locator("#csv-text").fill(sample_csv)
-        summary_text = page.locator("#csv-preview-summary").inner_text()
-        assert "Готово к импорту: 2" in summary_text
-        assert "дублей пропущено: 1" in summary_text
+        expect(page.locator("#csv-preview-summary")).to_contain_text("Готово к импорту: 2")
+        expect(page.locator("#csv-preview-summary")).to_contain_text("дублей пропущено: 1")
         page.locator("#confirm-csv-import").click()
-        assert not page.locator("#csv-dialog").is_visible()
-        assert "Импортировано карточек: 2" in page.locator("#notice").inner_text()
+        expect(page.locator("#csv-dialog")).to_be_hidden()
+        expect(page.locator("#notice")).to_contain_text("Импортировано карточек: 2")
 
         # Export JSON backup and verify valid v1 payload with custom cards
         with page.expect_download() as dl_info:
@@ -212,7 +210,7 @@ def test_wortzeit_e2e_user_journeys(web_server: str, tmp_path: Path):
         legacy_file.write_text(json.dumps(backup), encoding="utf-8")
         page.once("dialog", lambda d: d.accept())
         page.locator("#backup-file").set_input_files(str(legacy_file))
-        assert "восстановлены" in page.locator("#notice").inner_text().lower()
+        expect(page.locator("#notice")).to_contain_text("восстановлены", ignore_case=True)
 
         # 7. PWA manifest & Service Worker availability
         resp_manifest = context.request.get(f"{web_server}/manifest.webmanifest")
