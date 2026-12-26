@@ -128,10 +128,11 @@ def test_wortzeit_e2e_user_journeys(web_server: str, tmp_path: Path):
         expect(page.locator('[data-direction="de-ru"]')).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#card-main")).to_have_attribute("lang", "de")
 
-        # 3. Article practice mode on German noun
+        # 3. Article practice mode on German noun (no gender spoiler before answer!)
         page.locator("#article-mode-toggle").click()
         expect(page.locator("#article-mode-toggle")).to_have_attribute("aria-checked", "true")
         expect(page.locator("#article-drill")).to_be_visible()
+        expect(page.locator("#card-gender")).to_be_hidden()
         # Card front should mask article as "___ <stem>"
         expect(page.locator("#card-main")).to_contain_text("___ ")
         # Starter-1 is "der Termin" -> click "der"
@@ -139,6 +140,8 @@ def test_wortzeit_e2e_user_journeys(web_server: str, tmp_path: Path):
         expect(page.locator("#article-feedback")).to_be_visible()
         expect(page.locator("#article-feedback")).to_contain_text("Верно")
         expect(page.locator("#card-main")).to_contain_text("der Termin")
+        expect(page.locator("#card-gender")).to_be_visible()
+        expect(page.locator("#card-gender")).to_contain_text("der")
 
         # 4. Seed real backward-compatible v1 history & verify ML Inspector + Queue Reordering
         backup = _legacy_v1_backup_with_due_cards()
@@ -226,6 +229,27 @@ def test_wortzeit_e2e_user_journeys(web_server: str, tmp_path: Path):
             }"""
         )
         assert sw_ready is True
+
+        # 8. Dark theme toggle, heading hierarchy, and mobile 390px reflow check
+        page.locator("#theme-toggle").click()
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        page.locator("#theme-toggle").click()
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        page.locator('nav a[data-page="today"]').click()
+        expect(page.locator("#today")).to_be_visible()
+        heading_skips = page.evaluate(
+            """() => {
+                const lvls = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6'))
+                    .filter(h => h.getBoundingClientRect().height > 0)
+                    .map(h => parseInt(h.tagName[1], 10));
+                let skips = 0;
+                for (let i = 1; i < lvls.length; i++) if (lvls[i] > lvls[i - 1] + 1) skips++;
+                return skips;
+            }"""
+        )
+        assert heading_skips == 0
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
         browser.close()
 

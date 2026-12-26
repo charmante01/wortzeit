@@ -22,22 +22,34 @@
 <body>
   <div class="layout">
     <aside class="sidebar">
-      <a class="brand" href="#today"><span class="brand-mark" aria-hidden="true">W</span><span>Wortzeit<small>Немецкие карточки</small></span></a>
+      <div class="sidebar-top">
+        <a class="brand" href="#today"><span class="brand-mark" aria-hidden="true">W</span><span>Wortzeit<small>Немецкий словарь</small></span></a>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Переключить тёмную тему" title="Переключить тему">
+          <span id="theme-icon" class="theme-icon" aria-hidden="true">☾</span>
+          <span id="theme-label" class="theme-label">Ночная тема</span>
+        </button>
+      </div>
       <nav aria-label="Разделы">
         <a href="#today" data-page="today"><span aria-hidden="true">◷</span>Сегодня</a>
         <a href="#deck" data-page="deck"><span aria-hidden="true">▤</span>Мои слова</a>
         <a href="#progress" data-page="progress"><span aria-hidden="true">▥</span>Прогресс</a>
       </nav>
-      <div class="sidebar-note"><span id="status-dot" aria-hidden="true">●</span> <span id="storage-mode">История хранится в браузере</span></div>
+      <div class="sidebar-footer">
+        <div class="sidebar-note"><span id="status-dot" class="status-dot" aria-hidden="true"></span><span id="storage-mode">История хранится в браузере</span></div>
+      </div>
     </aside>
 
     <main id="main">
       <p id="notice" class="notice" role="status" hidden></p>
+      <p id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 
       <section id="today" aria-labelledby="today-title">
         <header class="study-header">
-          <div><p id="today-date" class="eyebrow"></p><h1 id="today-title">Повторить сегодня</h1></div>
-          <button id="undo-review" class="button secondary undo-button" type="button" aria-label="Отменить ответ" title="Отменить ответ" disabled><span class="undo-icon" aria-hidden="true">↶</span><span class="undo-text">Отменить ответ</span></button>
+          <div class="study-title-group">
+            <h1 id="today-title">Повторить сегодня</h1>
+            <p id="today-date" class="header-meta"></p>
+          </div>
+          <button id="undo-review" class="button secondary undo-button" type="button" aria-label="Отменить ответ" title="Отменить ответ (Ctrl+Z)" disabled><span class="undo-icon" aria-hidden="true">↶</span><span class="undo-text">Отменить</span></button>
         </header>
         <div class="study-layout">
           <div>
@@ -59,16 +71,27 @@
               </div>
             </div>
             <div class="session-heading">
-              <span class="queue-summary"><span><i class="queue-dot review"></i>К повторению <strong id="review-count">0</strong></span><span><i class="queue-dot new"></i>Новые <strong id="new-count">0</strong></span><span id="retry-summary" hidden>После ошибки <strong id="retry-count">0</strong></span></span>
+              <span class="queue-summary"><span><i class="queue-dot review" aria-hidden="true"></i>К повторению <strong id="review-count">0</strong></span><span><i class="queue-dot new" aria-hidden="true"></i>Новые <strong id="new-count">0</strong></span><span id="retry-summary" hidden><i class="queue-dot retry" aria-hidden="true"></i>После ошибки <strong id="retry-count">0</strong></span></span>
               <span class="study-count">Готово <strong id="done-count">0</strong><span id="session-count"></span></span>
             </div>
             <progress id="session-progress" value="0" max="10" aria-label="Ход сегодняшней сессии"></progress>
 
             <div id="card-area">
               <button type="button" class="flashcard" id="flashcard" aria-pressed="false">
-                <span class="card-top"><span id="card-topic" class="pill"></span><span class="direction" id="card-side"></span></span>
+                <span class="card-top">
+                  <span class="card-meta-left">
+                    <span id="card-topic" class="card-topic"></span>
+                    <span id="card-gender" class="gender-tag" hidden></span>
+                  </span>
+                  <span class="direction" id="card-side"></span>
+                </span>
                 <span class="swipe-label" id="swipe-label" aria-hidden="true"></span>
-                <span class="card-body"><span class="card-prompt" id="card-prompt"></span><strong id="card-main"></strong><span class="card-detail" id="card-detail"></span><span class="card-example" id="card-example" lang="de"></span></span>
+                <span class="card-body">
+                  <span class="card-prompt" id="card-prompt"></span>
+                  <strong id="card-main"></strong>
+                  <span class="card-detail" id="card-detail"></span>
+                  <span class="card-example" id="card-example" lang="de"></span>
+                </span>
                 <span id="card-cue" class="card-cue"></span>
               </button>
 
@@ -91,7 +114,7 @@
                 </div>
               </div>
               <div id="pronunciation" class="pronunciation" hidden>
-                <button id="speak-word" class="button secondary sound-button" type="button" aria-pressed="false"><span aria-hidden="true">♪</span> Озвучить слово</button>
+                <button id="speak-word" class="button secondary sound-button" type="button" aria-pressed="false" title="Озвучить слово (R)"><span aria-hidden="true">♪</span> Озвучить слово</button>
                 <button id="speak-example" class="button secondary sound-button" type="button" aria-pressed="false"><span aria-hidden="true">♪</span> Озвучить пример</button>
                 <p id="sound-hint" class="sound-hint" hidden>По нажатию немецкое слово ищется в Викисловаре.</p>
                 <p id="sound-status" class="sound-status" role="status" hidden></p>
@@ -108,7 +131,7 @@
               <a href="#progress" class="button primary">Посмотреть прогресс</a>
             </div>
             <details id="missed-today" class="missed-today" hidden>
-              <summary>Ошибки за сегодня <span id="missed-count" class="pill"></span></summary>
+              <summary>Ошибки за сегодня <span id="missed-count" class="count-chip"></span></summary>
               <p>Вспомни перевод и нажми на слово, чтобы проверить себя.</p>
               <div id="missed-words"></div>
             </details>
@@ -126,11 +149,12 @@
                   <div class="ml-score-block">
                     <span class="ml-label">Оценка модели p(recall)</span>
                     <strong id="ml-prob-value" class="ml-prob-big">—</strong>
+                    <span id="ml-score-sub" class="ml-score-sub"></span>
                   </div>
                   <div class="ml-status-block">
                     <div class="ml-status-line">
-                      <span class="ml-label">Статус применимости</span>
-                      <code id="ml-status-code" class="ml-status-code">outside_training</code>
+                      <span class="ml-label">Применимость</span>
+                      <span id="ml-status-code" class="ml-status-code">outside_training</span>
                     </div>
                     <p id="queue-explanation" class="ml-explanation"></p>
                     <ul id="ml-flags" class="ml-flags" hidden></ul>
@@ -140,27 +164,35 @@
                 <div class="ml-grid">
                   <section class="ml-section" aria-labelledby="ml-contrib-title">
                     <div class="ml-section-head">
-                      <h3 id="ml-contrib-title">Вклад признаков (log-odds)</h3>
+                      <h2 id="ml-contrib-title">Вклад признаков (log-odds)</h2>
                       <span id="ml-logit-summary" class="ml-formula-hint"></span>
                     </div>
                     <p id="ml-contrib-empty" class="ml-muted-note" hidden></p>
+                    <div id="ml-contrib-start" class="ml-bookend" hidden></div>
                     <div id="ml-contributions" class="ml-contributions"></div>
+                    <div id="ml-contrib-end" class="ml-bookend is-total" hidden></div>
+                    <p id="ml-collinear-note" class="ml-micro-note" hidden>Вклад «Всего повторений» оценивается при фиксированном числе верных ответов.</p>
                   </section>
 
                   <section class="ml-section" aria-labelledby="ml-curve-title">
                     <div class="ml-section-head">
-                      <h3 id="ml-curve-title">Кривая забывания</h3>
+                      <h2 id="ml-curve-title">Кривая забывания</h2>
                       <span id="ml-curve-caption" class="ml-formula-hint"></span>
                     </div>
-                    <svg id="forgetting-curve-svg" class="forgetting-curve" viewBox="0 0 320 148" role="img" aria-label="График прогнозируемой вероятности вспоминания от 0 до 30 дней"></svg>
+                    <svg id="forgetting-curve-svg" class="forgetting-curve" viewBox="0 0 340 176" role="img" aria-labelledby="ml-curve-svg-title ml-curve-svg-desc">
+                      <title id="ml-curve-svg-title">Кривая прогнозируемой вероятности вспоминания</title>
+                      <desc id="ml-curve-svg-desc">График зависимости p(recall) от времени с последнего повторения в логарифмической шкале от 1 минуты до 30 дней.</desc>
+                    </svg>
+                    <p class="ml-micro-note">Шкала времени логарифмическая (1м → 30д). Заливка 80–90% — ориентир устойчивого запоминания.</p>
                   </section>
                 </div>
 
                 <section class="ml-section ml-queue-section" aria-labelledby="ml-queue-title">
                   <div class="ml-section-head">
-                    <h3 id="ml-queue-title">Очередь: ML priority vs due-date order</h3>
+                    <h2 id="ml-queue-title">Очередь: ML priority vs due-date order</h2>
                     <span id="ml-queue-counts" class="ml-formula-hint"></span>
                   </div>
+                  <p id="ml-queue-interleave-note" class="ml-micro-note" hidden>Карточки с малым числом данных чередуются с ML-очередью, чтобы не застревать в конце списка.</p>
                   <p id="ml-queue-empty" class="ml-muted-note" hidden></p>
                   <div id="ml-queue-table-wrap" class="ml-queue-table-wrap" hidden>
                     <table class="ml-queue-table">
@@ -195,7 +227,7 @@
 
       <section id="deck" aria-labelledby="deck-title" hidden>
         <header class="page-header">
-          <div><p class="eyebrow">Твоя колода</p><h1 id="deck-title">Мои слова</h1><p id="deck-caption"></p></div>
+          <div><h1 id="deck-title">Мои слова</h1><p id="deck-caption"></p></div>
           <div class="header-actions">
             <button id="open-csv-import-deck" class="button secondary" type="button">Импорт CSV</button>
             <button id="add-word" class="button primary" type="button">＋ Добавить слово</button>
@@ -223,7 +255,7 @@
       </section>
 
       <section id="progress" aria-labelledby="progress-title" hidden>
-        <header class="page-header"><div><p class="eyebrow">Статистика</p><h1 id="progress-title">Твой прогресс</h1><p>Здесь учитываются твои оценки «Вспомнил» и «Не вспомнил».</p></div></header>
+        <header class="page-header"><div><h1 id="progress-title">Твой прогресс</h1><p>Учитываются первые оценки «Вспомнил» и «Не вспомнил» за день.</p></div></header>
         <div class="metrics">
           <section class="panel metric"><span>Всего ответов</span><strong id="total-reviews">0</strong></section>
           <section class="panel metric"><span>Доля верных ответов</span><strong id="accuracy">—</strong></section>
@@ -236,7 +268,7 @@
         <div id="personal-packs" class="collection-grid"></div>
         <p id="empty-collections" class="panel">Создай сборник и добавь в него слова из колоды.</p>
         <section class="panel learned-panel" aria-labelledby="known-title">
-          <h2 id="known-title">Изученные слова <span id="known-count" class="pill">0</span></h2>
+          <h2 id="known-title">Изученные слова <span id="known-count" class="count-chip">0</span></h2>
           <p>Здесь карточки, которые ты вспомнил три раза подряд в разных занятиях.</p>
           <p id="empty-known">Изученные слова появятся после повторений.</p>
           <details id="known-details" hidden><summary>Показать слова</summary><ul id="known-words" class="word-list"></ul></details>
@@ -280,7 +312,7 @@
   <dialog id="csv-dialog" aria-labelledby="csv-title">
     <form id="csv-form">
       <div class="dialog-title"><h2 id="csv-title">Массовый импорт (CSV / TSV)</h2><button id="close-csv" class="close" type="button" aria-label="Закрыть">×</button></div>
-      <p class="dialog-note">Колонки: <code>de, ru, pos, detail, example</code> (разделитель — запятая, точка с запятой или Tab; заголовок необязателен).</p>
+      <p class="dialog-note">Колонки: <strong>de, ru, pos, detail, example</strong> (разделитель — запятая, точка с запятой или Tab; заголовок необязателен).</p>
       <div class="csv-file-row">
         <button id="csv-choose-file" class="button secondary" type="button">Выбрать файл (.csv / .tsv)</button>
         <span id="csv-file-name" class="csv-file-name">или вставь строки ниже</span>

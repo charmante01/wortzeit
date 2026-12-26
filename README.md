@@ -6,14 +6,16 @@ Wortzeit is a German vocabulary trainer for Russian speakers powered by an in-br
 
 ## Screenshots
 
-![Wortzeit desktop study view with flipped card, pronunciation controls, and expanded interactive ML Inspector showing p(recall), log-odds contributions, forgetting curve, and ML vs due-date queue reordering](docs/screenshots/desktop.png)
+![Wortzeit desktop light editorial study view with DaF gender reveal, pronunciation controls, and expanded PAIR/SHAP/LineUp ML Inspector](docs/screenshots/desktop.png)
 
-<img src="docs/screenshots/mobile.png" alt="Wortzeit mobile study view with German article practice mode (der / die / das)" width="320">
+![Wortzeit desktop APCA-verified dark reading theme with live ML Inspector and log-time forgetting curve](docs/screenshots/desktop-dark.png)
+
+<img src="docs/screenshots/mobile.png" alt="Wortzeit mobile study view with neutral-front German article practice mode (der / die / das)" width="320">
 
 ## Key features
 
-- **Interactive ML Inspector ("Why this card?"):** Expandable panel on the study screen running the real coefficients from `web/model-parameters.js` and `web/study.js` to display `p(recall)`, coverage applicability (`in_range` / `limited_support` / `outside_training`), additive log-odds feature contributions, an interactive SVG forgetting curve, and an **ML priority vs. due-date order** queue preview.
-- **German study UX:** 160 built-in cards (40 starter + 120 A1/A2/B1), RU -> DE and DE -> RU directions, optional **`der / die / das` article practice mode** for nouns, quick **`ä ö ü ß` character buttons** in search and card forms, undo (`Ctrl+Z`), custom collections, **bulk CSV/TSV word import**, and backward-compatible JSON backup.
+- **Interactive ML Inspector ("Why this card?"):** Expandable panel (`I` shortcut) on the study screen running the real coefficients from `web/model-parameters.js` and `web/study.js` to display `p(recall)`, coverage applicability (`in_range` / `limited_support` / `outside_training`), SHAP-style bookend additive log-odds contributions, a true log-time (`1m` to `30d`) SVG forgetting curve with target retention zone, and a LineUp-style **ML priority vs. due-date order** queue preview.
+- **Editorial German study UX & Light/Dark themes:** OKLCH-verified rag-paper light theme and APCA-verified slate-pine dark theme, 160 built-in cards (40 starter + 120 A1/A2/B1), RU -> DE and DE -> RU directions, DaF German gender highlighting (`der` / `die` / `das`, strictly hidden on unrevealed fronts to prevent spoilers), optional article practice drill, quick `ä ö ü ß` character buttons, keyboard shortcuts (`Space`, `1`/`2`, `R`, `I`, `Ctrl+Z`), custom collections, **bulk CSV/TSV word import**, and backward-compatible JSON backup.
 - **Bundled & Wiktionary pronunciation:** 80 local Piper/Thorsten WAV recordings for starter words and examples, on-demand German Wiktionary/Wikimedia audio for other words, and device speech-synthesis fallback.
 - **Offline PWA:** Includes `web/manifest.webmanifest`, icons, and a Service Worker (`web/sw.js`) that precaches the app shell and bundled starter audio for offline study.
 

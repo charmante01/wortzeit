@@ -2,6 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const KEY = "wortzeit:v1";
+const THEME_KEY = "wortzeit:theme";
 const LOCAL_MIGRATION_KEY = "wortzeit:local-storage-migration";
 const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
 const POS = new Set(["", "n", "vblex", "adj", "adv"]);
@@ -16,9 +17,15 @@ const percent = new Intl.NumberFormat("ru", {style: "percent"});
 const percentOne = new Intl.NumberFormat("ru", {style: "percent", maximumFractionDigits: 1});
 const statuses = ["in_range", "limited_support", "outside_training"];
 const STATUS_LABELS = Object.freeze({
-  in_range: "В диапазоне модели",
-  limited_support: "Мало данных",
-  outside_training: "Вне обучения",
+  in_range: "● Модель активна",
+  limited_support: "◐ Мало данных — по дате",
+  outside_training: "○ Вне диапазона обучения",
+});
+const GENDER_META = Object.freeze({
+  der: {cls: "is-der", tag: "der · муж.", artCls: "art-der"},
+  die: {cls: "is-die", tag: "die · жен.", artCls: "art-die"},
+  das: {cls: "is-das", tag: "das · ср.", artCls: "art-das"},
+  pl: {cls: "is-pl", tag: "die · мн.", artCls: "art-pl"},
 });
 const FLAG_LABELS = Object.freeze({
   no_review_history: "нет истории ответов (холодный старт)",
@@ -243,6 +250,68 @@ function renderMissedToday(activeCards) {
   }));
 }
 
+function applyTheme(theme) {
+  const dark = theme === "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", dark ? "#121614" : "#254b38");
+  const btn = $("theme-toggle");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(dark));
+    btn.setAttribute("aria-label", dark ? "Включить светлую тему" : "Переключить тёмную тему");
+    $("theme-icon").textContent = dark ? "☀" : "☾";
+    $("theme-label").textContent = dark ? "Светлая тема" : "Ночная тема";
+  }
+}
+
+function initTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    applyTheme(saved === "dark" ? "dark" : "light");
+  } catch {
+    applyTheme("light");
+  }
+}
+
+function announce(text) {
+  const sr = $("sr-status");
+  if (!sr) return;
+  sr.textContent = "";
+  if (text) requestAnimationFrame(() => { sr.textContent = text; });
+}
+
+function genderKeyFor(card) {
+  const parsed = Study.parseArticle(card.de, card.pos, card.detail);
+  if (!parsed) return null;
+  return parsed.isPlural ? "pl" : parsed.article;
+}
+
+function renderGermanLemma(container, card, {maskArticle = false, showGender = false} = {}) {
+  const parsed = Study.parseArticle(card.de, card.pos, card.detail);
+  if (parsed && maskArticle) {
+    container.textContent = "___ " + parsed.stem;
+    return null;
+  }
+  if (parsed && showGender) {
+    const key = parsed.isPlural ? "pl" : parsed.article;
+    const meta = GENDER_META[key];
+    const artSpan = document.createElement("span");
+    artSpan.className = "gender-article " + meta.cls;
+    artSpan.textContent = parsed.article;
+    container.replaceChildren(artSpan, document.createTextNode(" " + parsed.stem));
+    return key;
+  }
+  container.textContent = card.de;
+  return null;
+}
+
+function formatDurationShort(days) {
+  if (days < 1 / 24) return Math.max(1, Math.round(days * 1440)) + "м";
+  if (days < 1) return Math.max(1, Math.round(days * 24)) + "ч";
+  if (days < 10) return days.toFixed(1).replace(/\.0$/, "") + "д";
+  return Math.round(days) + "д";
+}
+
 function renderForgettingCurveSvg(svg, explanation) {
   const ns = "http://www.w3.org/2000/svg";
   const el = (tag, attrs = {}, text = null) => {
@@ -251,38 +320,82 @@ function renderForgettingCurveSvg(svg, explanation) {
     if (text !== null) node.textContent = text;
     return node;
   };
-  const W = 320;
-  const H = 148;
-  const padL = 38;
-  const padR = 14;
-  const padT = 14;
-  const padB = 26;
+  const W = 340;
+  const H = 176;
+  const padL = 40;
+  const padR = 16;
+  const padT = 22;
+  const padB = 28;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
   const curve = explanation.curve || [];
+  const titleNode = el("title", {id: "ml-curve-svg-title"}, "Кривая прогнозируемой вероятности вспоминания");
   if (!curve.length) {
-    svg.replaceChildren();
+    const descNode = el("desc", {id: "ml-curve-svg-desc"}, "Нет активной карточки для построения кривой.");
+    svg.replaceChildren(titleNode, descNode);
     return;
   }
+
+  const firstPt = curve[0];
+  const lastPt = curve[curve.length - 1];
+  const descText = explanation.curveIllustrative
+    ? `Иллюстративная кривая после 1-го верного ответа: от ${percentOne.format(firstPt.probability)} через 1 минуту до ${percentOne.format(lastPt.probability)} через 30 дней.`
+    : `Статус ${explanation.status}. Текущий интервал ${formatDurationShort(explanation.input.deltaDays)}, прогноз ${percentOne.format(explanation.rawProbability)}. От ${percentOne.format(firstPt.probability)} (1м) до ${percentOne.format(lastPt.probability)} (30д).`;
+  const descNode = el("desc", {id: "ml-curve-svg-desc"}, descText);
+
   const minP = Math.min(...curve.map(p => p.probability));
-  const yMin = Math.max(0, Math.floor((minP - 0.08) * 10) / 10);
+  const yMin = Math.max(0, Math.min(0.5, Math.floor((minP - 0.08) * 10) / 10));
   const yMax = 1.0;
-  // Log-hours scale spreads 1m, 1h, 6h, 1d, 3d, 7d, 30d evenly across the plot.
-  const xScale = days => padL + (Math.log1p(Math.max(0, days) * 24) / Math.log1p(30 * 24)) * plotW;
+
+  // True logarithmic time axis from 60s (1m) to 2,592,000s (30d)
+  const logMin = Math.log(60);
+  const logMax = Math.log(30 * 86400);
+  const xScale = days => {
+    const sec = Math.max(60, Math.min(30 * 86400, days * 86400));
+    return padL + ((Math.log(sec) - logMin) / (logMax - logMin)) * plotW;
+  };
   const yScale = p => padT + ((yMax - p) / Math.max(0.1, yMax - yMin)) * plotH;
 
-  const nodes = [];
-  // Horizontal grid lines and Y labels
-  const ticks = [yMin, yMin + (yMax - yMin) / 2, yMax];
-  for (const t of ticks) {
-    const y = yScale(t);
-    nodes.push(el("line", {x1: padL, x2: W - padR, y1: y.toFixed(1), y2: y.toFixed(1),
-      stroke: "#dde3d5", "stroke-dasharray": "3 3", "stroke-width": 1}));
-    nodes.push(el("text", {x: padL - 6, y: (y + 3.5).toFixed(1), "text-anchor": "end",
-      fill: "#596657", "font-size": 10}, Math.round(t * 100) + "%"));
+  const nodes = [titleNode, descNode];
+  const visual = el("g", {"aria-hidden": "true"});
+
+  // Target retention reference zone (80%-90%, FSRS interpretive anchor)
+  if (yMin < 0.9) {
+    const bandTop = yScale(0.9);
+    const bandBot = yScale(Math.max(yMin, 0.8));
+    visual.append(el("rect", {
+      x: padL,
+      y: bandTop.toFixed(1),
+      width: plotW,
+      height: Math.max(0, bandBot - bandTop).toFixed(1),
+      fill: "var(--chart-zone)",
+    }));
+    visual.append(el("text", {
+      x: (W - padR - 4).toFixed(1),
+      y: (bandTop + 11).toFixed(1),
+      "text-anchor": "end",
+      fill: "var(--muted)",
+      "font-size": 9,
+      "font-weight": 600,
+    }, "80–90%"));
   }
-  // X-axis ticks (log-hours scale)
+
+  // Horizontal grid lines and Y labels
+  const yTicks = [yMin, yMin + (yMax - yMin) / 2, yMax];
+  for (const t of yTicks) {
+    const y = yScale(t);
+    visual.append(el("line", {
+      x1: padL, x2: W - padR, y1: y.toFixed(1), y2: y.toFixed(1),
+      stroke: "var(--chart-grid)", "stroke-dasharray": "3 3", "stroke-width": 1,
+    }));
+    visual.append(el("text", {
+      x: padL - 7, y: (y + 3.5).toFixed(1), "text-anchor": "end",
+      fill: "var(--muted)", "font-size": 10,
+    }, Math.round(t * 100) + "%"));
+  }
+
+  // Evenly spaced log-time ticks: 1m, 1h, 1d, 7d, 30d
   const xTicks = [
     [1 / 1440, "1м", "start"],
     [1 / 24, "1ч", "middle"],
@@ -292,48 +405,99 @@ function renderForgettingCurveSvg(svg, explanation) {
   ];
   for (const [d, label, anchor] of xTicks) {
     const x = xScale(d);
-    nodes.push(el("text", {x: x.toFixed(1), y: H - 8, "text-anchor": anchor,
-      fill: "#596657", "font-size": 10}, label));
+    visual.append(el("text", {
+      x: x.toFixed(1), y: H - 9, "text-anchor": anchor,
+      fill: "var(--muted)", "font-size": 10,
+    }, label));
   }
-  // Curve path + translucent fill
+
+  // Curve stroke & area encoding: solid (in_range) / dashed (limited_support) / dotted (illustrative)
   const pts = curve.map(pt => [xScale(pt.days), yScale(pt.probability)]);
   const lineD = pts.map(([x, y], i) => (i === 0 ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
   const areaD = lineD + ` L${pts.at(-1)[0].toFixed(1)} ${(padT + plotH).toFixed(1)} L${pts[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
-  nodes.push(el("path", {d: areaD, fill: explanation.curveIllustrative ? "#e9efe2" : "#dcebd9", opacity: 0.7}));
-  nodes.push(el("path", {d: lineD, fill: "none", stroke: "#254b38", "stroke-width": 2.2,
-    ...(explanation.curveIllustrative ? {"stroke-dasharray": "4 3"} : {})}));
+  const strokeDash = explanation.curveIllustrative ? "2 4" : explanation.status === "limited_support" ? "6 4" : null;
+  const strokeColor = explanation.curveIllustrative ? "var(--muted)" : "var(--pine-ink)";
 
-  for (const [x, y] of pts) {
-    nodes.push(el("circle", {cx: x.toFixed(1), cy: y.toFixed(1), r: 2.6, fill: "#254b38"}));
-  }
+  visual.append(el("path", {d: areaD, fill: "var(--chart-area)", opacity: explanation.curveIllustrative ? 0.35 : 0.75}));
+  visual.append(el("path", {
+    d: lineD, fill: "none", stroke: strokeColor, "stroke-width": 2.3,
+    "stroke-linecap": "round", "stroke-linejoin": "round",
+    ...(strokeDash ? {"stroke-dasharray": strokeDash} : {}),
+  }));
 
-  // Highlight current elapsed interval when card has real history
-  if (!explanation.curveIllustrative && explanation.rawProbability !== undefined) {
-    const clampedDays = Math.min(30, Math.max(0, explanation.input.deltaDays));
-    const cx = xScale(clampedDays);
+  // Direct endpoint percentage labels (1m & 30d)
+  const startLabelY = Math.max(padT + 10, pts[0][1] - 7);
+  const endLabelY = Math.max(padT + 10, pts.at(-1)[1] - 7);
+  visual.append(el("text", {
+    x: (pts[0][0] + 2).toFixed(1), y: startLabelY.toFixed(1),
+    "text-anchor": "start", fill: "var(--ink-secondary)", "font-size": 9.5, "font-weight": 650,
+  }, Math.round(firstPt.probability * 100) + "%"));
+  visual.append(el("text", {
+    x: (pts.at(-1)[0] - 2).toFixed(1), y: endLabelY.toFixed(1),
+    "text-anchor": "end", fill: "var(--ink-secondary)", "font-size": 9.5, "font-weight": 650,
+  }, Math.round(lastPt.probability * 100) + "%"));
+
+  if (explanation.curveIllustrative) {
+    visual.append(el("text", {
+      x: (padL + plotW / 2).toFixed(1),
+      y: (padT + plotH - 12).toFixed(1),
+      "text-anchor": "middle",
+      fill: "var(--muted)",
+      "font-size": 10,
+      "font-weight": 600,
+    }, "Иллюстративный профиль — нужен 1 ответ"));
+  } else if (explanation.rawProbability !== undefined) {
+    const cx = xScale(explanation.input.deltaDays);
     const cy = yScale(explanation.rawProbability);
-    nodes.push(el("line", {x1: cx.toFixed(1), x2: cx.toFixed(1), y1: padT, y2: (padT + plotH).toFixed(1),
-      stroke: "#a64d2b", "stroke-dasharray": "2 2", "stroke-width": 1.2}));
-    nodes.push(el("circle", {cx: cx.toFixed(1), cy: cy.toFixed(1), r: 4.5, fill: "#a64d2b", stroke: "#fffef7", "stroke-width": 1.5}));
+    const isLimited = explanation.status === "limited_support";
+    visual.append(el("line", {
+      x1: cx.toFixed(1), x2: cx.toFixed(1), y1: padT, y2: (padT + plotH).toFixed(1),
+      stroke: "var(--neg)", "stroke-dasharray": "2 2", "stroke-width": 1.3,
+    }));
+    visual.append(el("circle", {
+      cx: cx.toFixed(1), cy: cy.toFixed(1), r: 5,
+      fill: isLimited ? "var(--chart-bg)" : "var(--neg)",
+      stroke: isLimited ? "var(--neg)" : "var(--paper)",
+      "stroke-width": 2,
+    }));
+    // Collision-aware callout pill (flips left past 62% of plot width)
+    const flipLeft = cx > padL + plotW * 0.62;
+    const calloutText = `Сейчас · ${formatDurationShort(explanation.input.deltaDays)} · ${Math.round(explanation.rawProbability * 100)}%`;
+    const pillW = Math.max(96, calloutText.length * 5.7 + 12);
+    const pillX = flipLeft ? Math.max(padL + 2, cx - pillW - 8) : Math.min(W - padR - pillW, cx + 8);
+    const pillY = Math.max(padT + 2, Math.min(padT + plotH - 22, cy - 26));
+    visual.append(el("rect", {
+      x: pillX.toFixed(1), y: pillY.toFixed(1), width: pillW.toFixed(1), height: 18, rx: 5,
+      fill: "var(--paper)", stroke: "var(--neg)", "stroke-width": 1,
+    }));
+    visual.append(el("text", {
+      x: (pillX + pillW / 2).toFixed(1), y: (pillY + 12.2).toFixed(1),
+      "text-anchor": "middle", fill: "var(--ink)", "font-size": 9.5, "font-weight": 700,
+    }, calloutText));
   }
+
+  nodes.push(visual);
   svg.replaceChildren(...nodes);
 }
 
 function renderMlInspector(cardItem, now, queueComp) {
-  const inspector = $("ml-inspector");
   if (!cardItem) {
     $("ml-summary-prob").textContent = "";
-    $("ml-summary-status").textContent = "Нет активной карточки";
+    $("ml-summary-status").textContent = "○ Нет активной карточки";
     $("ml-summary-status").dataset.status = "outside_training";
     $("ml-prob-value").textContent = "—";
+    $("ml-score-sub").textContent = "";
     $("ml-status-code").textContent = "outside_training";
     $("ml-flags").hidden = true;
     $("ml-contrib-empty").hidden = false;
     $("ml-contrib-empty").textContent = "Когда в очереди появится карточка, здесь отобразится разбор модели.";
+    $("ml-contrib-start").hidden = true;
+    $("ml-contrib-end").hidden = true;
+    $("ml-collinear-note").hidden = true;
     $("ml-contributions").replaceChildren();
     $("ml-logit-summary").textContent = "";
     $("ml-curve-caption").textContent = "";
-    $("forgetting-curve-svg").replaceChildren();
+    renderForgettingCurveSvg($("forgetting-curve-svg"), {curve: []});
     renderQueuePreview(queueComp, null);
     return;
   }
@@ -348,6 +512,11 @@ function renderMlInspector(cardItem, now, queueComp) {
   $("ml-summary-status").textContent = STATUS_LABELS[exp.status] || exp.status;
   $("ml-summary-status").dataset.status = exp.status;
   $("ml-prob-value").textContent = displayProb;
+  $("ml-score-sub").textContent = exp.status === "in_range"
+    ? "Участвует в ML-ранжировании"
+    : exp.status === "limited_support"
+    ? "Оценка справочная · очередь по дате"
+    : "Оценка не выдаётся (нужно 3 ответа)";
   $("ml-status-code").textContent = exp.status;
 
   const flagsEl = $("ml-flags");
@@ -363,27 +532,55 @@ function renderMlInspector(cardItem, now, queueComp) {
     flagsEl.replaceChildren();
   }
 
-  // Contributions breakdown
+  // Contributions breakdown (SHAP waterfall bookends + 2-row stacked diverging bars)
   const contribWrap = $("ml-contributions");
   const contribEmpty = $("ml-contrib-empty");
+  const startBookend = $("ml-contrib-start");
+  const endBookend = $("ml-contrib-end");
+  const collinearNote = $("ml-collinear-note");
+  const baselineProb = 1 / (1 + Math.exp(-exp.intercept));
   if (!exp.contributions.length) {
     contribEmpty.hidden = false;
     contribEmpty.textContent = "У этой карточки ещё нет истории ответов (холодный старт). Модель начнёт рассчитывать вклад признаков и p(recall) после первых повторений.";
+    startBookend.hidden = true;
+    endBookend.hidden = true;
+    collinearNote.hidden = true;
     contribWrap.replaceChildren();
-    $("ml-logit-summary").textContent = "intercept = " + exp.intercept.toFixed(2);
+    $("ml-logit-summary").textContent = `prior = +${exp.intercept.toFixed(2)} (${percent.format(baselineProb)})`;
   } else {
     contribEmpty.hidden = true;
-    $("ml-logit-summary").textContent = `z = ${exp.logit.toFixed(2)} (база ${exp.intercept.toFixed(2)})`;
+    $("ml-logit-summary").textContent = `z = ${exp.logit >= 0 ? "+" : ""}${exp.logit.toFixed(2)}`;
+    startBookend.hidden = false;
+    startBookend.replaceChildren(
+      Object.assign(document.createElement("span"), {textContent: "Базовый prior (intercept)"}),
+      Object.assign(document.createElement("span"), {textContent: `+${exp.intercept.toFixed(2)} (${percent.format(baselineProb)})`})
+    );
+    endBookend.hidden = false;
+    endBookend.replaceChildren(
+      Object.assign(document.createElement("span"), {textContent: "Итог (z → σ(z))"}),
+      Object.assign(document.createElement("span"), {textContent: `${exp.logit >= 0 ? "+" : ""}${exp.logit.toFixed(2)} → ${displayProb}`})
+    );
+    collinearNote.hidden = !exp.contributions.some(item => item.key === "log1p_history_seen");
+
     const maxAbs = Math.max(0.25, ...exp.contributions.map(item => Math.abs(item.contribution)));
     const rows = exp.contributions.slice().sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution)).map(item => {
       const row = document.createElement("div");
       row.className = "ml-contrib-row";
+
+      const top = document.createElement("div");
+      top.className = "ml-contrib-top";
       const name = document.createElement("span");
       name.className = "ml-contrib-name";
       name.textContent = item.label;
       const valTag = document.createElement("small");
       valTag.textContent = item.displayValue;
       name.append(valTag);
+
+      const num = document.createElement("span");
+      const cls = Math.abs(item.contribution) < 0.005 ? "is-neutral" : item.contribution > 0 ? "is-pos" : "is-neg";
+      num.className = "ml-contrib-val " + cls;
+      num.textContent = (item.contribution >= 0 ? "+" : "") + item.contribution.toFixed(2);
+      top.append(name, num);
 
       const track = document.createElement("span");
       track.className = "ml-bar-track";
@@ -396,12 +593,7 @@ function renderMlInspector(cardItem, now, queueComp) {
       fill.style.width = widthPct.toFixed(1) + "%";
       track.append(zero, fill);
 
-      const num = document.createElement("span");
-      const cls = Math.abs(item.contribution) < 0.005 ? "is-neutral" : item.contribution > 0 ? "is-pos" : "is-neg";
-      num.className = "ml-contrib-val " + cls;
-      num.textContent = (item.contribution >= 0 ? "+" : "") + item.contribution.toFixed(2);
-
-      row.append(name, track, num);
+      row.append(top, track);
       return row;
     });
     contribWrap.replaceChildren(...rows);
@@ -409,7 +601,7 @@ function renderMlInspector(cardItem, now, queueComp) {
 
   $("ml-curve-caption").textContent = exp.curveIllustrative
     ? "Пример после 1-го верного ответа"
-    : `Текущий интервал: ${input.deltaDays < 1 ? Math.max(1, Math.round(input.deltaDays * 24)) + " ч" : input.deltaDays.toFixed(1) + " дн."}`;
+    : `Интервал: ${formatDurationShort(input.deltaDays)}`;
   renderForgettingCurveSvg($("forgetting-curve-svg"), exp);
   renderQueuePreview(queueComp, cardItem.card.id);
 }
@@ -417,39 +609,68 @@ function renderMlInspector(cardItem, now, queueComp) {
 function renderQueuePreview(queueComp, activeCardId) {
   const counts = $("ml-queue-counts");
   const emptyEl = $("ml-queue-empty");
+  const interleaveNote = $("ml-queue-interleave-note");
   const wrap = $("ml-queue-table-wrap");
   const body = $("ml-queue-body");
   if (!queueComp || !queueComp.dueCount) {
     counts.textContent = "Просроченных: 0";
+    interleaveNote.hidden = true;
     emptyEl.hidden = false;
     emptyEl.textContent = "Сейчас нет карточек на повторение — когда слова дойдут до плановой даты, здесь появится сравнение порядка ML-модели и сортировки по дате.";
     wrap.hidden = true;
     body.replaceChildren();
     return;
   }
-  counts.textContent = `К повторению: ${queueComp.dueCount} · модель: ${queueComp.modelRankedCount} · расписание: ${queueComp.scheduleCount}`;
+  counts.textContent = `К повторению: ${queueComp.dueCount} · ML: ${queueComp.modelRankedCount} · дата: ${queueComp.scheduleCount}`;
+  interleaveNote.hidden = !(queueComp.modelRankedCount > 0 && queueComp.scheduleCount > 0);
   emptyEl.hidden = true;
   wrap.hidden = false;
   const rows = queueComp.items.slice(0, 8).map(item => {
     const tr = document.createElement("tr");
     if (item.card.id === activeCardId) tr.className = "is-current";
-    const deltaText = item.rankDelta > 0 ? "↑ +" + item.rankDelta : item.rankDelta < 0 ? "↓ " + item.rankDelta : "=";
+    const deltaText = item.rankDelta > 0 ? "↑ +" + item.rankDelta : item.rankDelta < 0 ? "↓ " + item.rankDelta : "• 0";
     const deltaClass = item.rankDelta > 0 ? "rank-up" : item.rankDelta < 0 ? "rank-down" : "rank-same";
-    const cells = [
-      ["#" + item.mlRank, ""],
-      [item.card.de, ""],
-      ["#" + item.dueRank + " (" + item.due.slice(5) + ")", ""],
-      [deltaText, deltaClass],
-      [item.probability !== null ? percentOne.format(item.probability) : "—", ""],
-      [item.reason === "model" ? "ML" : "Дата", ""],
-    ];
-    cells.forEach(([text, cls], idx) => {
-      const td = document.createElement("td");
-      if (cls) td.className = cls;
-      if (idx === 1) td.lang = "de";
-      td.textContent = text;
-      tr.append(td);
-    });
+
+    const tdRank = document.createElement("td");
+    tdRank.textContent = "#" + item.mlRank;
+
+    const tdWord = document.createElement("td");
+    tdWord.lang = "de";
+    tdWord.textContent = item.card.de;
+
+    const tdDue = document.createElement("td");
+    tdDue.textContent = "#" + item.dueRank + " (" + item.due.slice(5) + ")";
+
+    const tdDelta = document.createElement("td");
+    tdDelta.className = deltaClass;
+    tdDelta.textContent = deltaText;
+
+    const tdProb = document.createElement("td");
+    if (item.probability !== null) {
+      const wrapProb = document.createElement("span");
+      wrapProb.className = "prob-cell";
+      const text = document.createElement("span");
+      text.textContent = percentOne.format(item.probability);
+      const track = document.createElement("span");
+      track.className = "prob-mini-track";
+      track.setAttribute("aria-hidden", "true");
+      const fill = document.createElement("span");
+      fill.className = "prob-mini-fill";
+      fill.style.width = Math.round(item.probability * 100) + "%";
+      track.append(fill);
+      wrapProb.append(text, track);
+      tdProb.append(wrapProb);
+    } else {
+      tdProb.textContent = "—";
+    }
+
+    const tdMode = document.createElement("td");
+    const modeTag = document.createElement("span");
+    modeTag.className = "mode-tag " + (item.reason === "model" ? "is-ml" : "is-schedule");
+    modeTag.textContent = item.reason === "model" ? "ML" : "Дата";
+    tdMode.append(modeTag);
+
+    tr.append(tdRank, tdWord, tdDue, tdDelta, tdProb, tdMode);
     return tr;
   });
   body.replaceChildren(...rows);
@@ -468,14 +689,20 @@ function renderArticleDrill() {
     return;
   }
   drill.hidden = false;
+  const gKey = parsed.isPlural ? "pl" : parsed.article;
+  const gMeta = GENDER_META[gKey];
   $("article-drill-label").textContent = parsed.isPlural ? "Выбери артикль (мн. число)" : "Выбери артикль";
   for (const btn of drill.querySelectorAll("[data-article]")) {
     const art = btn.dataset.article;
-    btn.classList.remove("is-correct", "is-wrong");
+    btn.classList.remove("is-correct", "is-wrong", "art-der", "art-die", "art-das", "art-pl");
     btn.disabled = articleAnswer !== null;
     if (articleAnswer !== null) {
-      if (art === parsed.article) btn.classList.add("is-correct");
-      else if (art === articleAnswer) btn.classList.add("is-wrong");
+      if (art === parsed.article) {
+        btn.classList.add("is-correct");
+        if (gMeta) btn.classList.add(gMeta.artCls);
+      } else if (art === articleAnswer) {
+        btn.classList.add("is-wrong");
+      }
     }
   }
   if (articleAnswer === null) {
@@ -560,17 +787,37 @@ function renderFace() {
   const {card, reason} = current;
   const reversed = state.direction === "de-ru";
   const germanFace = reversed !== revealed;
-  const parsedArt = state.articleMode ? Study.parseArticle(card.de, card.pos, card.detail) : null;
-  const hideArticle = Boolean(parsedArt && !revealed && articleAnswer === null);
-  const germanDisplay = hideArticle ? "___ " + parsedArt.stem : card.de;
-  const prompt = reversed ? germanDisplay : card.ru;
-  $("flashcard").setAttribute("aria-pressed", String(revealed));
+  const parsedArt = Study.parseArticle(card.de, card.pos, card.detail);
+  const hideArticle = Boolean(state.articleMode && parsedArt && !revealed && articleAnswer === null);
+  const showGenderCue = Boolean(parsedArt && (revealed || articleAnswer !== null));
+
+  const cardEl = $("flashcard");
+  cardEl.setAttribute("aria-pressed", String(revealed));
+  const genderKey = showGenderCue ? (parsedArt.isPlural ? "pl" : parsedArt.article) : null;
+  if (genderKey) cardEl.dataset.gender = genderKey;
+  else cardEl.removeAttribute("data-gender");
+
+  const genderTag = $("card-gender");
+  if (genderKey && GENDER_META[genderKey]) {
+    genderTag.hidden = false;
+    genderTag.className = "gender-tag " + GENDER_META[genderKey].cls;
+    genderTag.textContent = GENDER_META[genderKey].tag;
+  } else {
+    genderTag.hidden = true;
+    genderTag.textContent = "";
+  }
+
   $("card-topic").textContent = reason === "retry" ? "Ещё раз после ошибки" : reason === "new" ? "Новое слово" : card.topic;
   $("card-side").textContent = (revealed ? "Ответ" : "Вопрос") + " · " + (germanFace ? "DE" : "RU");
   $("card-prompt").lang = reversed ? "de" : "ru";
   $("card-prompt").textContent = revealed ? (reversed ? card.de : card.ru) : "";
-  $("card-main").lang = germanFace ? "de" : "ru";
-  $("card-main").textContent = germanFace ? (revealed ? card.de : germanDisplay) : card.ru;
+  const mainEl = $("card-main");
+  mainEl.lang = germanFace ? "de" : "ru";
+  if (germanFace) {
+    renderGermanLemma(mainEl, card, {maskArticle: hideArticle, showGender: showGenderCue});
+  } else {
+    mainEl.textContent = card.ru;
+  }
   $("card-detail").textContent = revealed ? card.detail : "";
   $("card-detail").lang = "de";
   $("card-example").textContent = revealed ? card.example : "";
@@ -595,6 +842,7 @@ function flip() {
   revealed = !revealed;
   if (!revealed) Pronunciation.stop();
   renderFace();
+  announce(revealed ? "Ответ: " + (state.direction === "de-ru" ? current.card.ru : current.card.de) : "Показан вопрос");
   if (focusWillHide) $("flashcard").focus();
 }
 
@@ -710,7 +958,7 @@ function wordRow(card, label, isHistory = false) {
   const sub = document.createElement("small");
   const badge = document.createElement("span");
   term.lang = "de";
-  term.textContent = card.de;
+  renderGermanLemma(term, card, {maskArticle: false, showGender: true});
   sub.textContent = isHistory ? card.ru : [card.ru, card.level, card.topic].filter(Boolean).join(" · ");
   badge.className = "word-status";
   badge.textContent = label;
@@ -1260,6 +1508,7 @@ $("backup-file").addEventListener("change", async event => {
 
 document.addEventListener("keydown", event => {
   if (page !== "today" || event.repeat || $("word-dialog").open || $("csv-dialog").open ||
+      $("collection-dialog").open || $("card-collections-dialog").open ||
       event.target.closest("input, select, textarea, summary, [contenteditable]")) return;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.code === "KeyZ") {
     if (lastReviewIndex() < 0) return;
@@ -1274,8 +1523,29 @@ document.addEventListener("keydown", event => {
   } else if (["1", "2", "ArrowLeft", "ArrowRight"].includes(event.key)) {
     event.preventDefault();
     grade(event.key === "2" || event.key === "ArrowRight");
+  } else if ((event.key === "r" || event.key === "R") && (revealed || state.direction === "de-ru")) {
+    event.preventDefault();
+    Pronunciation.play(current.card, "word", $("speak-word"));
+  } else if (event.key === "i" || event.key === "I") {
+    event.preventDefault();
+    const insp = $("ml-inspector");
+    insp.open = !insp.open;
   }
 });
+
+/* Theme toggle & native <dialog> backdrop dismissal + focus return */
+initTheme();
+$("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore private-mode quota */ }
+});
+
+for (const dlg of document.querySelectorAll("dialog")) {
+  dlg.addEventListener("click", event => {
+    if (event.target === dlg) dlg.close();
+  });
+}
 
 /* Offline status indicator & PWA Service Worker registration */
 function updateConnectionBadge() {

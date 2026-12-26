@@ -15,9 +15,10 @@ Then open [http://127.0.0.1:8000/web/](http://127.0.0.1:8000/web/).
 ## Study controls and features
 
 - **Directions:** Switch between **RU -> DE** and **DE -> RU** at the top of the study screen. Each card tracks a separate review history per translation direction.
-- **Reveal & grade:** Click/tap the card or press `Space` to flip. Swipe left, press `ArrowLeft`, or press `1` for missed; swipe right, press `ArrowRight`, or press `2` for remembered. Each grading button displays the next scheduled interval.
-- **Undo & inline editing:** Click **Отменить ответ** or press `Ctrl+Z` to undo the latest review from today. Cards can be edited or marked as already known directly from the study screen.
-- **Deck library:** Includes 160 built-in cards (40 starter cards plus 120 level cards split evenly across A1, A2, and B1), custom cards, and custom study collections.
+- **Reveal, audio & shortcuts:** Click/tap the card or press `Space` to flip. Swipe left, press `ArrowLeft`, or press `1` for missed; swipe right, press `ArrowRight`, or press `2` for remembered. Press `R` to replay German word audio and `I` to toggle the ML Inspector. Each grading button displays the next scheduled interval.
+- **Editorial Light & Dark themes:** Switch between the sage-tinted rag-paper light theme and an APCA-verified dark slate-pine night reading theme from the sidebar toggle (stored separately under `wortzeit:theme` without affecting backup exports).
+- **Undo & inline editing:** Click **Отменить** or press `Ctrl+Z` to undo the latest review from today. Cards can be edited or marked as already known directly from the study screen.
+- **Deck library:** Includes 160 built-in cards (40 starter cards plus 120 level cards split evenly across A1, A2, and B1) with DaF gender color coding (`der` blue, `die` crimson, `das` pine-teal, `pl.` ochre) across the dictionary list, custom cards, and custom study collections.
 
 ## Interactive ML Inspector ("Why this card?")
 
@@ -30,7 +31,7 @@ The expandable **Почему эта карточка?** panel below the study c
 
 ## Article practice, umlaut helper, and bulk CSV/TSV import
 
-- **Article practice mode (`der / die / das`):** Toggle the article switch in the study toolbar to drill grammatical gender on nouns. Articles are detected automatically from card text (`der`, `die`, `das`, excluding plural-only entries marked with `мн. ч.`) without changing the underlying card schema. In **DE -> RU** mode, the article is masked on the card front until answered or flipped.
+- **Article practice mode (`der / die / das`):** Toggle the article switch in the study toolbar to drill grammatical gender on nouns. Articles are detected automatically from card text (`der`, `die`, `das`, including plural-only entries marked with `мн. ч.`) without changing the underlying card schema. To avoid spoiling gender before recall, unrevealed card fronts stay strictly neutral monochrome; DaF gender accents (`der`, `die`, `das`, `pl.`) and explicit text tags appear only after answering or flipping.
 - **German character helper (`ä ö ü ß`):** One-click character insertion buttons sit beneath the library search box and inside the add/edit card dialog (`ä ö ü ß Ä Ö Ü`) so users without a German keyboard layout can search and author cards quickly.
 - **Bulk CSV / TSV import:** Available in both **Мои слова** and **Прогресс**. Accepts pasted rows or `.csv` / `.tsv` files with comma, semicolon, or tab delimiters, optional headers (`de, ru, pos, detail, example`), quoted fields, UTF-8 BOM, Russian or English part-of-speech aliases, live preview, and automatic deduplication against existing cards.
 
