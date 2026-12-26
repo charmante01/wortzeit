@@ -13,7 +13,22 @@ const LEVELS = ["A1", "A2", "B1"];
 const dateFormat = new Intl.DateTimeFormat("ru", {day: "numeric", month: "long"});
 const dates = new Intl.DateTimeFormat("ru", {weekday: "long", day: "numeric", month: "long"});
 const percent = new Intl.NumberFormat("ru", {style: "percent"});
+const percentOne = new Intl.NumberFormat("ru", {style: "percent", maximumFractionDigits: 1});
 const statuses = ["in_range", "limited_support", "outside_training"];
+const STATUS_LABELS = Object.freeze({
+  in_range: "В диапазоне модели",
+  limited_support: "Мало данных",
+  outside_training: "Вне обучения",
+});
+const FLAG_LABELS = Object.freeze({
+  no_review_history: "нет истории ответов (холодный старт)",
+  history_outside_training: "число повторений выше максимума обучающей выборки",
+  limited_history_support: "менее 3 повторений (либо больше 99-го процентиля train)",
+  interval_outside_training: "интервал за пределами обучающих данных",
+  limited_interval_support: "редкий интервал (короче 96 с или длиннее 218 дн.)",
+  uncommon_part_of_speech: "редкая или неуказанная часть речи",
+  uncommon_word_length: "нетипичная длина слова (< 2 или > 13 символов)",
+});
 const clean = value => value.trim().normalize("NFC");
 
 const emptyState = ProfileState.empty;
@@ -22,6 +37,8 @@ let previousGuest = null;
 let current = null;
 let currentDay = null;
 let revealed = false;
+let articleAnswer = null;
+let lastQueueComparison = null;
 let page = "today";
 
 function message(text) {
@@ -118,8 +135,9 @@ function readBackup(value) {
   const direction = Study.DIRECTIONS.includes(value.direction) ? value.direction : Study.DEFAULT_DIRECTION;
   const limits = validLimits(value.limits)
     ? {total: value.limits.total, fresh: value.limits.fresh} : {...Study.DEFAULT_LIMITS};
+  const articleMode = Boolean(value.articleMode);
   return {version: 1, customCards, edits, reviews, excludedIds: [...new Set(excludedIds)].sort(),
-    collections, activePack, direction, limits};
+    collections, activePack, direction, limits, articleMode};
 }
 
 function save(next) {
@@ -225,6 +243,255 @@ function renderMissedToday(activeCards) {
   }));
 }
 
+function renderForgettingCurveSvg(svg, explanation) {
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, text = null) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    if (text !== null) node.textContent = text;
+    return node;
+  };
+  const W = 320;
+  const H = 148;
+  const padL = 38;
+  const padR = 14;
+  const padT = 14;
+  const padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const curve = explanation.curve || [];
+  if (!curve.length) {
+    svg.replaceChildren();
+    return;
+  }
+  const minP = Math.min(...curve.map(p => p.probability));
+  const yMin = Math.max(0, Math.floor((minP - 0.08) * 10) / 10);
+  const yMax = 1.0;
+  // Log-hours scale spreads 1m, 1h, 6h, 1d, 3d, 7d, 30d evenly across the plot.
+  const xScale = days => padL + (Math.log1p(Math.max(0, days) * 24) / Math.log1p(30 * 24)) * plotW;
+  const yScale = p => padT + ((yMax - p) / Math.max(0.1, yMax - yMin)) * plotH;
+
+  const nodes = [];
+  // Horizontal grid lines and Y labels
+  const ticks = [yMin, yMin + (yMax - yMin) / 2, yMax];
+  for (const t of ticks) {
+    const y = yScale(t);
+    nodes.push(el("line", {x1: padL, x2: W - padR, y1: y.toFixed(1), y2: y.toFixed(1),
+      stroke: "#dde3d5", "stroke-dasharray": "3 3", "stroke-width": 1}));
+    nodes.push(el("text", {x: padL - 6, y: (y + 3.5).toFixed(1), "text-anchor": "end",
+      fill: "#596657", "font-size": 10}, Math.round(t * 100) + "%"));
+  }
+  // X-axis ticks (log-hours scale)
+  const xTicks = [
+    [1 / 1440, "1м", "start"],
+    [1 / 24, "1ч", "middle"],
+    [1, "1д", "middle"],
+    [7, "7д", "middle"],
+    [30, "30д", "end"],
+  ];
+  for (const [d, label, anchor] of xTicks) {
+    const x = xScale(d);
+    nodes.push(el("text", {x: x.toFixed(1), y: H - 8, "text-anchor": anchor,
+      fill: "#596657", "font-size": 10}, label));
+  }
+  // Curve path + translucent fill
+  const pts = curve.map(pt => [xScale(pt.days), yScale(pt.probability)]);
+  const lineD = pts.map(([x, y], i) => (i === 0 ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
+  const areaD = lineD + ` L${pts.at(-1)[0].toFixed(1)} ${(padT + plotH).toFixed(1)} L${pts[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+  nodes.push(el("path", {d: areaD, fill: explanation.curveIllustrative ? "#e9efe2" : "#dcebd9", opacity: 0.7}));
+  nodes.push(el("path", {d: lineD, fill: "none", stroke: "#254b38", "stroke-width": 2.2,
+    ...(explanation.curveIllustrative ? {"stroke-dasharray": "4 3"} : {})}));
+
+  for (const [x, y] of pts) {
+    nodes.push(el("circle", {cx: x.toFixed(1), cy: y.toFixed(1), r: 2.6, fill: "#254b38"}));
+  }
+
+  // Highlight current elapsed interval when card has real history
+  if (!explanation.curveIllustrative && explanation.rawProbability !== undefined) {
+    const clampedDays = Math.min(30, Math.max(0, explanation.input.deltaDays));
+    const cx = xScale(clampedDays);
+    const cy = yScale(explanation.rawProbability);
+    nodes.push(el("line", {x1: cx.toFixed(1), x2: cx.toFixed(1), y1: padT, y2: (padT + plotH).toFixed(1),
+      stroke: "#a64d2b", "stroke-dasharray": "2 2", "stroke-width": 1.2}));
+    nodes.push(el("circle", {cx: cx.toFixed(1), cy: cy.toFixed(1), r: 4.5, fill: "#a64d2b", stroke: "#fffef7", "stroke-width": 1.5}));
+  }
+  svg.replaceChildren(...nodes);
+}
+
+function renderMlInspector(cardItem, now, queueComp) {
+  const inspector = $("ml-inspector");
+  if (!cardItem) {
+    $("ml-summary-prob").textContent = "";
+    $("ml-summary-status").textContent = "Нет активной карточки";
+    $("ml-summary-status").dataset.status = "outside_training";
+    $("ml-prob-value").textContent = "—";
+    $("ml-status-code").textContent = "outside_training";
+    $("ml-flags").hidden = true;
+    $("ml-contrib-empty").hidden = false;
+    $("ml-contrib-empty").textContent = "Когда в очереди появится карточка, здесь отобразится разбор модели.";
+    $("ml-contributions").replaceChildren();
+    $("ml-logit-summary").textContent = "";
+    $("ml-curve-caption").textContent = "";
+    $("forgetting-curve-svg").replaceChildren();
+    renderQueuePreview(queueComp, null);
+    return;
+  }
+
+  const past = state.reviews.filter(event => event.cardId === cardItem.card.id &&
+    Study.directionOf(event) === state.direction);
+  const input = Study.modelInput(cardItem.card, past, now);
+  const exp = Study.explain(input, MODEL_PARAMETERS);
+  const displayProb = exp.probability !== null ? percentOne.format(exp.probability) : "—";
+
+  $("ml-summary-prob").textContent = exp.probability !== null ? "p = " + percent.format(exp.probability) : "Новое слово";
+  $("ml-summary-status").textContent = STATUS_LABELS[exp.status] || exp.status;
+  $("ml-summary-status").dataset.status = exp.status;
+  $("ml-prob-value").textContent = displayProb;
+  $("ml-status-code").textContent = exp.status;
+
+  const flagsEl = $("ml-flags");
+  if (exp.flags.length) {
+    flagsEl.hidden = false;
+    flagsEl.replaceChildren(...exp.flags.map(flag => {
+      const li = document.createElement("li");
+      li.textContent = (FLAG_LABELS[flag] || flag) + " (" + flag + ")";
+      return li;
+    }));
+  } else {
+    flagsEl.hidden = true;
+    flagsEl.replaceChildren();
+  }
+
+  // Contributions breakdown
+  const contribWrap = $("ml-contributions");
+  const contribEmpty = $("ml-contrib-empty");
+  if (!exp.contributions.length) {
+    contribEmpty.hidden = false;
+    contribEmpty.textContent = "У этой карточки ещё нет истории ответов (холодный старт). Модель начнёт рассчитывать вклад признаков и p(recall) после первых повторений.";
+    contribWrap.replaceChildren();
+    $("ml-logit-summary").textContent = "intercept = " + exp.intercept.toFixed(2);
+  } else {
+    contribEmpty.hidden = true;
+    $("ml-logit-summary").textContent = `z = ${exp.logit.toFixed(2)} (база ${exp.intercept.toFixed(2)})`;
+    const maxAbs = Math.max(0.25, ...exp.contributions.map(item => Math.abs(item.contribution)));
+    const rows = exp.contributions.slice().sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution)).map(item => {
+      const row = document.createElement("div");
+      row.className = "ml-contrib-row";
+      const name = document.createElement("span");
+      name.className = "ml-contrib-name";
+      name.textContent = item.label;
+      const valTag = document.createElement("small");
+      valTag.textContent = item.displayValue;
+      name.append(valTag);
+
+      const track = document.createElement("span");
+      track.className = "ml-bar-track";
+      track.setAttribute("aria-hidden", "true");
+      const zero = document.createElement("span");
+      zero.className = "ml-bar-zero";
+      const fill = document.createElement("span");
+      const widthPct = Math.min(50, (Math.abs(item.contribution) / maxAbs) * 50);
+      fill.className = "ml-bar-fill " + (item.contribution >= 0 ? "is-pos" : "is-neg");
+      fill.style.width = widthPct.toFixed(1) + "%";
+      track.append(zero, fill);
+
+      const num = document.createElement("span");
+      const cls = Math.abs(item.contribution) < 0.005 ? "is-neutral" : item.contribution > 0 ? "is-pos" : "is-neg";
+      num.className = "ml-contrib-val " + cls;
+      num.textContent = (item.contribution >= 0 ? "+" : "") + item.contribution.toFixed(2);
+
+      row.append(name, track, num);
+      return row;
+    });
+    contribWrap.replaceChildren(...rows);
+  }
+
+  $("ml-curve-caption").textContent = exp.curveIllustrative
+    ? "Пример после 1-го верного ответа"
+    : `Текущий интервал: ${input.deltaDays < 1 ? Math.max(1, Math.round(input.deltaDays * 24)) + " ч" : input.deltaDays.toFixed(1) + " дн."}`;
+  renderForgettingCurveSvg($("forgetting-curve-svg"), exp);
+  renderQueuePreview(queueComp, cardItem.card.id);
+}
+
+function renderQueuePreview(queueComp, activeCardId) {
+  const counts = $("ml-queue-counts");
+  const emptyEl = $("ml-queue-empty");
+  const wrap = $("ml-queue-table-wrap");
+  const body = $("ml-queue-body");
+  if (!queueComp || !queueComp.dueCount) {
+    counts.textContent = "Просроченных: 0";
+    emptyEl.hidden = false;
+    emptyEl.textContent = "Сейчас нет карточек на повторение — когда слова дойдут до плановой даты, здесь появится сравнение порядка ML-модели и сортировки по дате.";
+    wrap.hidden = true;
+    body.replaceChildren();
+    return;
+  }
+  counts.textContent = `К повторению: ${queueComp.dueCount} · модель: ${queueComp.modelRankedCount} · расписание: ${queueComp.scheduleCount}`;
+  emptyEl.hidden = true;
+  wrap.hidden = false;
+  const rows = queueComp.items.slice(0, 8).map(item => {
+    const tr = document.createElement("tr");
+    if (item.card.id === activeCardId) tr.className = "is-current";
+    const deltaText = item.rankDelta > 0 ? "↑ +" + item.rankDelta : item.rankDelta < 0 ? "↓ " + item.rankDelta : "=";
+    const deltaClass = item.rankDelta > 0 ? "rank-up" : item.rankDelta < 0 ? "rank-down" : "rank-same";
+    const cells = [
+      ["#" + item.mlRank, ""],
+      [item.card.de, ""],
+      ["#" + item.dueRank + " (" + item.due.slice(5) + ")", ""],
+      [deltaText, deltaClass],
+      [item.probability !== null ? percentOne.format(item.probability) : "—", ""],
+      [item.reason === "model" ? "ML" : "Дата", ""],
+    ];
+    cells.forEach(([text, cls], idx) => {
+      const td = document.createElement("td");
+      if (cls) td.className = cls;
+      if (idx === 1) td.lang = "de";
+      td.textContent = text;
+      tr.append(td);
+    });
+    return tr;
+  });
+  body.replaceChildren(...rows);
+}
+
+function renderArticleDrill() {
+  const drill = $("article-drill");
+  const feedback = $("article-feedback");
+  if (!current || !state.articleMode) {
+    drill.hidden = true;
+    return;
+  }
+  const parsed = Study.parseArticle(current.card.de, current.card.pos, current.card.detail);
+  if (!parsed) {
+    drill.hidden = true;
+    return;
+  }
+  drill.hidden = false;
+  $("article-drill-label").textContent = parsed.isPlural ? "Выбери артикль (мн. число)" : "Выбери артикль";
+  for (const btn of drill.querySelectorAll("[data-article]")) {
+    const art = btn.dataset.article;
+    btn.classList.remove("is-correct", "is-wrong");
+    btn.disabled = articleAnswer !== null;
+    if (articleAnswer !== null) {
+      if (art === parsed.article) btn.classList.add("is-correct");
+      else if (art === articleAnswer) btn.classList.add("is-wrong");
+    }
+  }
+  if (articleAnswer === null) {
+    feedback.hidden = true;
+    feedback.textContent = "";
+    feedback.className = "article-feedback";
+  } else {
+    const ok = articleAnswer === parsed.article;
+    feedback.hidden = false;
+    feedback.className = "article-feedback " + (ok ? "is-correct" : "is-wrong");
+    feedback.textContent = ok
+      ? "✓ Верно: " + current.card.de
+      : "✗ Правильный артикль: " + current.card.de;
+  }
+}
+
 function renderToday(preferredCardId = null) {
   resetSwipe();
   Pronunciation.stop();
@@ -233,6 +500,7 @@ function renderToday(preferredCardId = null) {
   const activeCards = cards().filter(card => !excluded.has(card.id) && inPack(card, state.activePack));
   packOptions($("study-pack"), state.activePack);
   const result = Study.session(activeCards, state.reviews, now, MODEL_PARAMETERS, state.direction, state.limits);
+  lastQueueComparison = Study.queueComparison(activeCards, state.reviews, now, MODEL_PARAMETERS, state.direction, state.limits);
   currentDay = Study.dayKey(now);
   renderMissedToday(activeCards);
   const activeById = new Map(activeCards.map(card => [card.id, card]));
@@ -250,9 +518,11 @@ function renderToday(preferredCardId = null) {
   $("retry-count").textContent = retries.length;
   $("retry-summary").hidden = !retries.length;
   revealed = false;
+  articleAnswer = null;
   for (const button of document.querySelectorAll("[data-direction]")) {
     button.setAttribute("aria-pressed", String(button.dataset.direction === state.direction));
   }
+  $("article-mode-toggle").setAttribute("aria-checked", String(Boolean(state.articleMode)));
   $("undo-review").disabled = lastReviewIndex() < 0;
   $("study-limits").elements.namedItem("total").value = state.limits.total;
   $("study-limits").elements.namedItem("fresh").value = state.limits.fresh;
@@ -271,6 +541,7 @@ function renderToday(preferredCardId = null) {
       ? "Ты закончил сегодняшнюю порцию карточек. Очередь обновится завтра."
       : "К повторению пока ничего нет. Можно посмотреть прогресс или пополнить колоду.";
     $("queue-explanation").textContent = "Когда придёт день повторения, карточки появятся здесь.";
+    renderMlInspector(null, now, lastQueueComparison);
     return;
   }
   const explanations = {
@@ -281,6 +552,7 @@ function renderToday(preferredCardId = null) {
   };
   $("queue-explanation").textContent = explanations[current.reason];
   renderFace();
+  renderMlInspector(current, now, lastQueueComparison);
 }
 
 function renderFace() {
@@ -288,14 +560,17 @@ function renderFace() {
   const {card, reason} = current;
   const reversed = state.direction === "de-ru";
   const germanFace = reversed !== revealed;
-  const prompt = reversed ? card.de : card.ru;
+  const parsedArt = state.articleMode ? Study.parseArticle(card.de, card.pos, card.detail) : null;
+  const hideArticle = Boolean(parsedArt && !revealed && articleAnswer === null);
+  const germanDisplay = hideArticle ? "___ " + parsedArt.stem : card.de;
+  const prompt = reversed ? germanDisplay : card.ru;
   $("flashcard").setAttribute("aria-pressed", String(revealed));
   $("card-topic").textContent = reason === "retry" ? "Ещё раз после ошибки" : reason === "new" ? "Новое слово" : card.topic;
   $("card-side").textContent = (revealed ? "Ответ" : "Вопрос") + " · " + (germanFace ? "DE" : "RU");
   $("card-prompt").lang = reversed ? "de" : "ru";
-  $("card-prompt").textContent = revealed ? prompt : "";
+  $("card-prompt").textContent = revealed ? (reversed ? card.de : card.ru) : "";
   $("card-main").lang = germanFace ? "de" : "ru";
-  $("card-main").textContent = germanFace ? card.de : card.ru;
+  $("card-main").textContent = germanFace ? (revealed ? card.de : germanDisplay) : card.ru;
   $("card-detail").textContent = revealed ? card.detail : "";
   $("card-detail").lang = "de";
   $("card-example").textContent = revealed ? card.example : "";
@@ -310,6 +585,7 @@ function renderFace() {
   const {due} = Study.reviewSchedule(currentDay, last?.streak || 0, true);
   const wait = Math.round((Date.parse(due) - Date.parse(currentDay)) / 86_400_000);
   $("remembered-when").textContent = wait === 1 ? "Завтра" : "Через " + wait + " дн.";
+  renderArticleDrill();
 }
 
 function flip() {
@@ -326,7 +602,6 @@ function animateSwipeExit(correct) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
       typeof flashcard.animate !== "function") return false;
 
-  // Keep just a visual copy so the next card can be used as soon as the swipe is accepted.
   const bounds = $("card-area").getBoundingClientRect();
   const start = getComputedStyle(flashcard).transform;
   const copy = flashcard.cloneNode(true);
@@ -379,7 +654,6 @@ function grade(correct, fromSwipe = false) {
   if (fromSwipe) flashcard.classList.add("swipe-reset");
   renderToday();
   if (fromSwipe) {
-    // Rebase the live card at the centre before re-enabling its drag transition.
     void flashcard.offsetWidth;
     flashcard.classList.remove("swipe-reset");
   }
@@ -600,6 +874,52 @@ function navigate() {
   if (page === "progress") renderProgress();
 }
 
+/* Umlaut character helper */
+function insertAtCursor(input, char) {
+  if (!input) return;
+  const start = typeof input.selectionStart === "number" ? input.selectionStart : input.value.length;
+  const end = typeof input.selectionEnd === "number" ? input.selectionEnd : input.value.length;
+  const max = input.maxLength > 0 ? input.maxLength : Infinity;
+  const next = input.value.slice(0, start) + char + input.value.slice(end);
+  if (next.length > max) return;
+  input.value = next;
+  const pos = start + char.length;
+  input.focus();
+  if (typeof input.setSelectionRange === "function") input.setSelectionRange(pos, pos);
+  input.dispatchEvent(new Event("input", {bubbles: true}));
+}
+
+let activeWordInput = null;
+for (const name of ["de", "detail", "example"]) {
+  const input = $("word-form").elements.namedItem(name);
+  input.addEventListener("focus", () => { activeWordInput = input; });
+}
+$("search-umlauts").addEventListener("click", event => {
+  const btn = event.target.closest("[data-char]");
+  if (!btn) return;
+  insertAtCursor($("search"), btn.dataset.char);
+});
+$("word-umlauts").addEventListener("click", event => {
+  const btn = event.target.closest("[data-char]");
+  if (!btn) return;
+  insertAtCursor(activeWordInput || $("word-form").elements.namedItem("de"), btn.dataset.char);
+});
+
+/* Article mode & drill listeners */
+$("article-mode-toggle").addEventListener("click", () => {
+  const nextMode = !state.articleMode;
+  save({...state, articleMode: nextMode});
+  articleAnswer = null;
+  $("article-mode-toggle").setAttribute("aria-checked", String(nextMode));
+  renderFace();
+});
+$("article-drill").addEventListener("click", event => {
+  const btn = event.target.closest("[data-article]");
+  if (!btn || !current || articleAnswer !== null) return;
+  articleAnswer = btn.dataset.article;
+  renderFace();
+});
+
 const flashcard = $("flashcard");
 let gesture = null;
 let ignoreCardClick = false;
@@ -740,6 +1060,7 @@ $("card-collections-form").addEventListener("submit", event => {
 let editingCard = null;
 function openWordEditor(card = null) {
   editingCard = card;
+  activeWordInput = null;
   const form = $("word-form");
   form.reset();
   if (card) {
@@ -799,6 +1120,112 @@ $("word-form").addEventListener("submit", event => {
   if (saved) message(update ? "Карточка обновлена." : "Карточка добавлена.");
 });
 
+/* Bulk CSV / TSV import */
+let pendingCsvResult = null;
+function updateCsvPreview() {
+  const raw = $("csv-text").value;
+  $("csv-error").hidden = true;
+  if (!raw.trim()) {
+    pendingCsvResult = null;
+    $("csv-preview-summary").hidden = true;
+    $("csv-preview-list").hidden = true;
+    $("confirm-csv-import").disabled = true;
+    return;
+  }
+  try {
+    const parsed = ProfileState.parseDelimitedCards(raw, cards());
+    pendingCsvResult = parsed;
+    const capacity = Math.max(0, 2000 - state.customCards.length);
+    const importable = Math.min(parsed.cards.length, capacity);
+    const parts = [`Готово к импорту: ${importable}`];
+    if (parsed.skippedDuplicates) parts.push(`дублей пропущено: ${parsed.skippedDuplicates}`);
+    if (parsed.errors.length) parts.push(`пропущено с ошибками: ${parsed.errors.length}`);
+    if (parsed.cards.length > capacity) parts.push(`лимит своих карточек: 2000`);
+    $("csv-preview-summary").textContent = parts.join(" · ");
+    $("csv-preview-summary").hidden = false;
+    const list = $("csv-preview-list");
+    if (importable > 0) {
+      list.hidden = false;
+      list.replaceChildren(...parsed.cards.slice(0, 5).map(item => {
+        const li = document.createElement("li");
+        const term = document.createElement("strong");
+        term.lang = "de";
+        term.textContent = item.de;
+        const tr = document.createElement("span");
+        tr.textContent = item.ru;
+        li.append(term, tr);
+        return li;
+      }));
+    } else {
+      list.hidden = true;
+      list.replaceChildren();
+    }
+    $("confirm-csv-import").disabled = importable === 0;
+  } catch (error) {
+    pendingCsvResult = null;
+    $("csv-preview-summary").hidden = true;
+    $("csv-preview-list").hidden = true;
+    $("csv-error").textContent = error.message;
+    $("csv-error").hidden = false;
+    $("confirm-csv-import").disabled = true;
+  }
+}
+
+function openCsvDialog() {
+  $("csv-text").value = "";
+  $("csv-file").value = "";
+  $("csv-file-name").textContent = "или вставь строки ниже";
+  updateCsvPreview();
+  $("csv-dialog").showModal();
+}
+
+$("open-csv-import").addEventListener("click", openCsvDialog);
+$("open-csv-import-deck").addEventListener("click", openCsvDialog);
+$("close-csv").addEventListener("click", () => $("csv-dialog").close());
+$("csv-choose-file").addEventListener("click", () => $("csv-file").click());
+$("csv-file").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  if (file.size > MAX_BACKUP_BYTES) {
+    $("csv-error").textContent = "Файл слишком большой. Максимум 4 МБ.";
+    $("csv-error").hidden = false;
+    return;
+  }
+  $("csv-file-name").textContent = file.name;
+  $("csv-text").value = await file.text();
+  updateCsvPreview();
+});
+$("csv-text").addEventListener("input", updateCsvPreview);
+$("csv-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!pendingCsvResult || !pendingCsvResult.cards.length) return;
+  const capacity = Math.max(0, 2000 - state.customCards.length);
+  const toAdd = pendingCsvResult.cards.slice(0, capacity).map(fields => ({
+    id: "custom-" + makeId(),
+    ...fields,
+    topic: "Мои слова",
+  }));
+  if (!toAdd.length) {
+    $("csv-error").textContent = "Достигнут лимит 2000 своих карточек.";
+    $("csv-error").hidden = false;
+    return;
+  }
+  const saved = save({...state, customCards: [...state.customCards, ...toAdd]});
+  const skipped = pendingCsvResult.skippedDuplicates;
+  $("csv-dialog").close();
+  if (page === "deck") {
+    $("deck-filter").value = "custom";
+    renderDeck();
+  } else {
+    navigate();
+  }
+  if (saved) {
+    const suffix = skipped ? ` (дублей пропущено: ${skipped})` : "";
+    message(`Импортировано карточек: ${toAdd.length}${suffix}.`);
+  }
+});
+
 function downloadBackup(data, prefix) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
   const a = document.createElement("a");
@@ -832,7 +1259,7 @@ $("backup-file").addEventListener("change", async event => {
 });
 
 document.addEventListener("keydown", event => {
-  if (page !== "today" || event.repeat || $("word-dialog").open ||
+  if (page !== "today" || event.repeat || $("word-dialog").open || $("csv-dialog").open ||
       event.target.closest("input, select, textarea, summary, [contenteditable]")) return;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.code === "KeyZ") {
     if (lastReviewIndex() < 0) return;
@@ -849,6 +1276,27 @@ document.addEventListener("keydown", event => {
     grade(event.key === "2" || event.key === "ArrowRight");
   }
 });
+
+/* Offline status indicator & PWA Service Worker registration */
+function updateConnectionBadge() {
+  const note = document.querySelector(".sidebar-note");
+  const mode = $("storage-mode");
+  if (!note || !mode) return;
+  const offline = navigator.onLine === false;
+  note.classList.toggle("is-offline", offline);
+  mode.textContent = offline ? "Офлайн-режим · данные в браузере" : "История хранится в браузере";
+}
+window.addEventListener("online", updateConnectionBadge);
+window.addEventListener("offline", updateConnectionBadge);
+updateConnectionBadge();
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      // Service Worker registration failure must not block app usage.
+    });
+  });
+}
 
 window.addEventListener("hashchange", navigate);
 window.addEventListener("storage", event => {

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Wortzeit">
+  <rect width="512" height="512" rx="124" fill="#254b38"/>
+  <rect x="24" y="24" width="464" height="464" rx="104" fill="none" stroke="#3c6b52" stroke-width="8"/>
+  <g transform="rotate(-5 256 256)">
+    <text x="256" y="344" text-anchor="middle" fill="#f6e59d" font-family="Georgia, 'Times New Roman', serif" font-size="306" font-weight="600">W</text>
+  </g>
+</svg>

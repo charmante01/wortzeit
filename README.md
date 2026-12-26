@@ -2,33 +2,38 @@
 
 **[Try Wortzeit online](https://trywortzeit.netlify.app)**
 
-Wortzeit is a German vocabulary trainer for Russian speakers. It uses a learner’s review history to decide which due words to practise first. The app runs in the browser and saves progress on the device.
+Wortzeit is a German vocabulary trainer for Russian speakers powered by an in-browser recall-probability model. It prioritizes due words by estimated forgetting risk, exposes live model explanations directly in the UI, and runs offline as a Progressive Web App with zero backend required.
 
 ## Screenshots
 
-![Wortzeit desktop study view with translation, example sentence and pronunciation controls](docs/screenshots/desktop.png)
+![Wortzeit desktop study view with flipped card, pronunciation controls, and expanded interactive ML Inspector showing p(recall), log-odds contributions, forgetting curve, and ML vs due-date queue reordering](docs/screenshots/desktop.png)
 
-<img src="docs/screenshots/mobile.png" alt="Wortzeit mobile study view" width="320">
+<img src="docs/screenshots/mobile.png" alt="Wortzeit mobile study view with German article practice mode (der / die / das)" width="320">
+
+## Key features
+
+- **Interactive ML Inspector ("Why this card?"):** Expandable panel on the study screen running the real coefficients from `web/model-parameters.js` and `web/study.js` to display `p(recall)`, coverage applicability (`in_range` / `limited_support` / `outside_training`), additive log-odds feature contributions, an interactive SVG forgetting curve, and an **ML priority vs. due-date order** queue preview.
+- **German study UX:** 160 built-in cards (40 starter + 120 A1/A2/B1), RU -> DE and DE -> RU directions, optional **`der / die / das` article practice mode** for nouns, quick **`ä ö ü ß` character buttons** in search and card forms, undo (`Ctrl+Z`), custom collections, **bulk CSV/TSV word import**, and backward-compatible JSON backup.
+- **Bundled & Wiktionary pronunciation:** 80 local Piper/Thorsten WAV recordings for starter words and examples, on-demand German Wiktionary/Wikimedia audio for other words, and device speech-synthesis fallback.
+- **Offline PWA:** Includes `web/manifest.webmanifest`, icons, and a Service Worker (`web/sw.js`) that precaches the app shell and bundled starter audio for offline study.
 
 ## Try it locally
 
-Open `web/index.html` directly, or run the following from the repository root and open [the study page](http://localhost:8000/web/).
+Open `web/index.html` directly, or start a static HTTP server from the repository root (recommended for persistent `localStorage` and offline Service Worker caching) and open [http://127.0.0.1:8000/web/](http://127.0.0.1:8000/web/):
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Choose a deck and a direction (Russian → German or German → Russian). Tap a card to reveal the answer. Swipe right if you remembered it or left if you missed it. A missed word comes back after two other cards, or sooner at the end of the session. Only the first attempt counts toward daily accuracy.
-
-The app includes 160 cards, pronunciation, custom collections, undo and JSON backup. The 40 starter cards have bundled word and sentence audio. Other words use German Wiktionary recordings when available, with device speech synthesis as a fallback. To host the app on Netlify, use `web` as the publish directory and leave the build command empty.
+Choose a deck and direction (`RU -> DE` or `DE -> RU`). Tap a card (or press `Space`) to reveal the answer, swipe right / press `2` if you remembered it, or swipe left / press `1` if you missed it. A missed word returns after two other cards, or sooner near the end of the session; only the first attempt counts toward daily accuracy. To host on Netlify, set `web` as the publish directory and leave the build command empty.
 
 ## How reviews work
 
-Each word has a separate history for each translation direction. A fixed schedule sets due dates at intervals of 1, 3, 7, 14 and 30 days after successive correct answers. For due cards with enough history, logistic regression estimates the expected fraction of correct attempts from previous successes, errors, elapsed time, word length and part of speech. Lower estimates get priority. Cards with limited data enter the queue by due date.
+Each word maintains separate histories for `RU -> DE` and `DE -> RU`. A fixed schedule sets due dates at intervals of 1, 3, 7, 14, and 30 days after successive correct answers. For due cards within the model's training coverage (`in_range`), logistic regression estimates recall probability from previous successes, errors, elapsed time, word length, and part of speech, prioritizing lower estimates first. Cards with limited or missing history remain ordered by due date, and the session interleaves both queues.
 
 ## Model evaluation
 
-The experiment used German learning traces from Duolingo, split chronologically into 1,162,072 training, 145,264 validation and 145,261 test sessions. Each session records how many attempts a learner answered correctly for one word. The table reports errors on the held-out test sessions. Lower values are better.
+The experiment used German learning traces from Duolingo, split chronologically into 1,162,072 training, 145,264 validation, and 145,261 test sessions. Each session records the fraction of attempts a learner answered correctly for one word. The table reports held-out test errors (lower is better).
 
 | Model | Log loss | Mean absolute error | Root mean squared error |
 | --- | ---: | ---: | ---: |
@@ -36,32 +41,35 @@ The experiment used German learning traces from Duolingo, split chronologically 
 | Logistic regression | **0.328** | 0.175 | **0.274** |
 | Half-life regression | 0.595 | **0.132** | 0.299 |
 
-Logistic regression had the lowest log loss of these models. It overestimated recall by about 14 percentage points for gaps under a minute. Whether its queue ordering helps learners retain more words in Wortzeit remains an open question.
+Logistic regression achieved the lowest log loss of these models. It overestimated recall by about 14 percentage points for gaps under a minute. Whether its queue ordering improves real-world word retention in Wortzeit remains an open question.
 
 ## Explore the project
 
-- [Browser app and usage guide](web/README.md)
-- [Model walkthrough](model_walkthrough.ipynb) and [Python prediction demo](demo.py) — run `python demo.py` with the standard library
+- [Web app, ML Inspector, PWA & usage guide](web/README.md)
+- [Model walkthrough](model_walkthrough.ipynb) and [Python prediction demo](demo.py) — run `python demo.py` with the Python standard library
 - [Half-life regression comparison](hlr-comparison/HLR_vs_logistic.ipynb) and [test metrics](hlr-comparison/results/test_metrics.csv)
-- [Model audit, calibration plots and error analysis](evaluation/README.md)
+- [Model audit, calibration plots, and slice error analysis](evaluation/README.md)
 
 ## Credits
 
-Burr Settles and Brendan Meeder released the [Duolingo Spaced Repetition Dataset](https://doi.org/10.7910/DVN/N8XJME) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). This project filters German learning events and creates chronological splits. The comparison uses the authors’ [half-life regression implementation](hlr-comparison/source/) under its included MIT license. The bundled German speech was generated with Piper and the Thorsten voice. [Audio credits](web/audio/NOTICE.txt)
-
+Burr Settles and Brendan Meeder released the [Duolingo Spaced Repetition Dataset](https://doi.org/10.7910/DVN/N8XJME) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). This project filters German learning events and creates chronological splits. The comparison uses the authors' [half-life regression implementation](hlr-comparison/source/) under its included MIT license. Bundled German speech was generated with Piper and the Thorsten voice ([audio credits](web/audio/NOTICE.txt)).
 
 ## Research data
 
-The 45 MB prepared dataset is available in the original local research package. It is currently absent from this repository. The browser app and Python prediction demo run with the bundled model parameters. Re-running the research notebooks requires `hlr-comparison/data/german_events.csv.gz`, matching the SHA-256 in `hlr-comparison/provenance.json`.
+The 45 MB prepared dataset is kept outside this repository. The browser app, ML Inspector, and Python prediction demo run directly from the bundled model parameters (`model.json` and `web/model-parameters.js`). Re-running the training and audit notebooks requires `hlr-comparison/data/german_events.csv.gz` matching the SHA-256 checksum in `hlr-comparison/provenance.json`.
 
 ## Testing
+
+Unit, parameter-sync, static-link, and headless Playwright browser E2E checks run automatically in GitHub Actions CI:
 
 ```sh
 python demo.py
 python web/sync_model.py --check
-pytest -v
 node --test tests/web.test.mjs
+pytest -v
 ```
+
+`tests/test_e2e.py` launches headless Chromium via Playwright to verify session flow, undo, direction switching, the live ML Inspector and queue preview, article practice mode, umlaut input helpers, CSV/TSV import, legacy JSON backup compatibility, and Service Worker registration.
 
 ## License
 

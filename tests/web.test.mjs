@@ -20,6 +20,7 @@ function loadWebCore() {
     Number,
     String,
     Boolean,
+    RegExp,
   });
   context.globalThis = context;
   for (const file of ['model-parameters.js', 'cards.js', 'level-cards.js', 'study.js', 'profile-state.js']) {
@@ -29,7 +30,7 @@ function loadWebCore() {
   return context;
 }
 
-test('all web JavaScript files pass node --check syntax validation', () => {
+test('all web JavaScript files including Service Worker pass node --check syntax validation', () => {
   const files = [
     'app.js',
     'cards.js',
@@ -39,6 +40,7 @@ test('all web JavaScript files pass node --check syntax validation', () => {
     'profile-state.js',
     'pronunciation.js',
     'study.js',
+    'sw.js',
   ];
   for (const file of files) {
     execFileSync(process.execPath, ['--check', join(webDir, file)], { stdio: 'inherit' });
@@ -62,22 +64,20 @@ test('bundled decks contain 40 starter cards and 120 level cards (160 total)', (
   assert.deepEqual(byLevel, { A1: 40, A2: 40, B1: 40 });
 });
 
-test('Study.assess matches model.json formula and coverage boundaries', () => {
+test('Study.assess matches model.json formula, coverage flags, and boundaries', () => {
   const ctx = loadWebCore();
   const modelJson = JSON.parse(readFileSync(join(root, 'model.json'), 'utf8'));
   const Study = vm.runInContext('Study', ctx);
   const params = ctx.MODEL_PARAMETERS;
 
-  // Verify model-parameters.js mirrors model.json
   assert.equal(params.intercept, modelJson.intercept);
   assert.deepEqual(Array.from(params.coefficients), modelJson.coefficients);
 
-  // Representative in-range case (same as demo.py: Schule, 10 seen, 8 correct, 2 days)
   const inRange = Study.assess({ deltaDays: 2, seen: 10, correct: 8, length: 6, pos: 'n' }, params);
   assert.equal(inRange.status, 'in_range');
+  assert.deepEqual(Array.from(inRange.flags), []);
   assert.ok(inRange.probability > 0 && inRange.probability < 1);
 
-  // Check exact sigmoid formula against model.json
   const numeric = [Math.log1p(2 * 86400), Math.log1p(8), Math.log1p(2), 9 / 12, Math.log1p(10), 6];
   const feats = numeric.map((v, i) => (v - modelJson.numeric_means[i]) / modelJson.numeric_scales[i]);
   feats.push(...modelJson.part_of_speech_vocabulary.map((t) => Number(t === 'n')));
@@ -85,24 +85,165 @@ test('Study.assess matches model.json formula and coverage boundaries', () => {
   const expected = 1 / (1 + Math.exp(-z));
   assert.ok(Math.abs(inRange.probability - expected) < 1e-12);
 
-  // Cold start -> outside_training
   const cold = Study.assess({ deltaDays: 0, seen: 0, correct: 0, length: 6, pos: 'n' }, params);
   assert.equal(cold.status, 'outside_training');
   assert.equal(cold.probability, null);
+  assert.ok(cold.flags.includes('no_review_history'));
 
-  // Sparse history -> limited_support
   const sparse = Study.assess({ deltaDays: 2, seen: 2, correct: 2, length: 6, pos: 'n' }, params);
   assert.equal(sparse.status, 'limited_support');
+  assert.ok(sparse.flags.includes('limited_history_support'));
   assert.ok(sparse.probability > 0 && sparse.probability < 1);
 });
 
-test('Study.reviewSchedule, session ordering, reviewEvent, and ProfileState.mergeLegacy work', () => {
+test('Study.explain computes exact additive log-odds breakdown and monotonic forgetting curve', () => {
+  const ctx = loadWebCore();
+  const Study = vm.runInContext('Study', ctx);
+  const params = ctx.MODEL_PARAMETERS;
+
+  const exp = Study.explain({ deltaDays: 3, seen: 10, correct: 7, length: 6, pos: 'n' }, params);
+  assert.equal(exp.status, 'in_range');
+  assert.equal(exp.curveIllustrative, false);
+  assert.equal(exp.contributions.length, 7);
+
+  // Exact additivity: intercept + sum(contributions) === logit, sigmoid(logit) === probability
+  const sumContrib = exp.contributions.reduce((acc, item) => acc + item.contribution, 0);
+  assert.ok(Math.abs(exp.intercept + sumContrib - exp.logit) < 1e-12);
+  const probFromLogit = 1 / (1 + Math.exp(-exp.logit));
+  assert.ok(Math.abs(probFromLogit - exp.probability) < 1e-12);
+
+  // Forgetting curve must be non-increasing from 0d to 30d
+  assert.equal(exp.curve.length, 7);
+  for (let i = 1; i < exp.curve.length; i++) {
+    assert.ok(exp.curve[i].probability <= exp.curve[i - 1].probability + 1e-12);
+  }
+
+  // Cold start stays honest (null probability, empty contributions, illustrative curve flagged)
+  const coldExp = Study.explain({ deltaDays: 0, seen: 0, correct: 0, length: 6, pos: 'n' }, params);
+  assert.equal(coldExp.status, 'outside_training');
+  assert.equal(coldExp.probability, null);
+  assert.equal(coldExp.contributions.length, 0);
+  assert.equal(coldExp.curveIllustrative, true);
+  assert.equal(coldExp.curve.length, 7);
+});
+
+test('Study.queueComparison surfaces ML priority reordering vs due-date order', () => {
+  const ctx = loadWebCore();
+  const Study = vm.runInContext('Study', ctx);
+  const params = ctx.MODEL_PARAMETERS;
+
+  const cards = [
+    { id: 'c1', de: 'die Wohnung', ru: 'квартира', pos: 'n' },
+    { id: 'c2', de: 'der Tisch', ru: 'стол', pos: 'n' },
+    { id: 'c3', de: 'die Verspätung', ru: 'опоздание', pos: 'n' },
+  ];
+  const now = Date.parse('2026-03-15T12:00:00Z');
+  const dayMs = 86_400_000;
+  // c1 is due earliest (2026-03-05) with 100% accuracy (strong)
+  // c2 is due second (2026-03-08) with 75% accuracy (medium)
+  // c3 is due latest (2026-03-12) with 25% accuracy (highest forgetting risk -> ML promotes to #1!)
+  const reviews = [
+    { cardId: 'c1', direction: 'ru-de', at: now - 16 * dayMs, day: '2026-02-27', correct: true, streak: 1, due: '2026-02-28' },
+    { cardId: 'c1', direction: 'ru-de', at: now - 14 * dayMs, day: '2026-03-01', correct: true, streak: 2, due: '2026-03-04' },
+    { cardId: 'c1', direction: 'ru-de', at: now - 12 * dayMs, day: '2026-03-03', correct: true, streak: 3, due: '2026-03-05' },
+    { cardId: 'c1', direction: 'ru-de', at: now - 11 * dayMs, day: '2026-03-04', correct: true, streak: 4, due: '2026-03-05' },
+
+    { cardId: 'c2', direction: 'ru-de', at: now - 14 * dayMs, day: '2026-03-01', correct: true, streak: 1, due: '2026-03-02' },
+    { cardId: 'c2', direction: 'ru-de', at: now - 12 * dayMs, day: '2026-03-03', correct: false, streak: 0, due: '2026-03-04' },
+    { cardId: 'c2', direction: 'ru-de', at: now - 10 * dayMs, day: '2026-03-05', correct: true, streak: 1, due: '2026-03-06' },
+    { cardId: 'c2', direction: 'ru-de', at: now - 8 * dayMs, day: '2026-03-07', correct: true, streak: 2, due: '2026-03-08' },
+
+    { cardId: 'c3', direction: 'ru-de', at: now - 10 * dayMs, day: '2026-03-05', correct: false, streak: 0, due: '2026-03-06' },
+    { cardId: 'c3', direction: 'ru-de', at: now - 8 * dayMs, day: '2026-03-07', correct: false, streak: 0, due: '2026-03-08' },
+    { cardId: 'c3', direction: 'ru-de', at: now - 6 * dayMs, day: '2026-03-09', correct: false, streak: 0, due: '2026-03-10' },
+    { cardId: 'c3', direction: 'ru-de', at: now - 4 * dayMs, day: '2026-03-11', correct: true, streak: 1, due: '2026-03-12' },
+  ];
+
+  const comp = Study.queueComparison(cards, reviews, now, params, 'ru-de', { total: 10, fresh: 6 });
+  assert.equal(comp.dueCount, 3);
+  assert.equal(comp.modelRankedCount, 3);
+  // c3 was #3 by due date but promoted to #1 by ML (+2 rank lift)
+  assert.equal(comp.items[0].card.id, 'c3');
+  assert.equal(comp.items[0].mlRank, 1);
+  assert.equal(comp.items[0].dueRank, 3);
+  assert.equal(comp.items[0].rankDelta, 2);
+  assert.ok(comp.items[0].probability < comp.items[2].probability);
+});
+
+test('Study.parseArticle accurately extracts der/die/das across all 160 bundled cards and custom inputs', () => {
+  const ctx = loadWebCore();
+  const Study = vm.runInContext('Study', ctx);
+  const all = [...ctx.STARTER_CARDS, ...ctx.LEVEL_CARDS];
+
+  let nounCount = 0;
+  for (const card of all) {
+    const parsed = Study.parseArticle(card.de, card.pos, card.detail);
+    if (card.pos === 'n') {
+      nounCount++;
+      assert.ok(parsed !== null, `Expected article for noun ${card.de}`);
+      assert.ok(['der', 'die', 'das'].includes(parsed.article));
+      assert.ok(parsed.stem.length > 0);
+    } else {
+      assert.equal(parsed, null, `Non-noun ${card.de} should not parse as article noun`);
+    }
+  }
+  assert.equal(nounCount, 96);
+
+  assert.deepEqual({ ...Study.parseArticle('die Eltern', 'n', 'мн. число') }, {
+    article: 'die',
+    stem: 'Eltern',
+    isPlural: true,
+  });
+  assert.deepEqual({ ...Study.parseArticle('das Haus', '') }, {
+    article: 'das',
+    stem: 'Haus',
+    isPlural: false,
+  });
+  assert.equal(Study.parseArticle('putzen', 'vblex'), null);
+});
+
+test('ProfileState.parseDelimitedCards handles CSV, semicolon CSV, TSV, BOM, quotes, POS aliases, and deduplication', () => {
+  const ctx = loadWebCore();
+  const ProfileState = vm.runInContext('ProfileState', ctx);
+
+  // 1. Comma CSV with header and quoted comma
+  const csvText = '\uFEFFde,ru,pos,detail,example\n' +
+    '"der Zug","поезд, состав",noun,die Züge,"Der Zug kommt pünktlich."\n' +
+    'die Brücke,мост,сущ.,die Brücken,\n' +
+    'der Termin,назначенная встреча / приём,n,,\n' + // duplicate of starter-1
+    'bad_row_without_translation\n';
+  const r1 = ProfileState.parseDelimitedCards(csvText, ctx.STARTER_CARDS);
+  assert.equal(r1.delimiter, ',');
+  assert.equal(r1.cards.length, 2);
+  assert.equal(r1.skippedDuplicates, 1);
+  assert.equal(r1.errors.length, 1);
+  assert.equal(r1.cards[0].de, 'der Zug');
+  assert.equal(r1.cards[0].ru, 'поезд, состав');
+  assert.equal(r1.cards[0].pos, 'n');
+  assert.equal(r1.cards[1].pos, 'n');
+
+  // 2. Semicolon CSV without header
+  const semiText = 'reisen;путешествовать;глагол;;Wir reisen gern.\nfröhlich;весёлый;прил.;;';
+  const r2 = ProfileState.parseDelimitedCards(semiText, []);
+  assert.equal(r2.delimiter, ';');
+  assert.equal(r2.cards.length, 2);
+  assert.equal(r2.cards[0].pos, 'vblex');
+  assert.equal(r2.cards[1].pos, 'adj');
+
+  // 3. TSV (Quizlet/Anki paste) with duplicate inside batch
+  const tsvText = 'das Meer\tморе\tn\tdie Meere\t\ndas Meer\tморе\tn\t\t';
+  const r3 = ProfileState.parseDelimitedCards(tsvText, []);
+  assert.equal(r3.delimiter, '\t');
+  assert.equal(r3.cards.length, 1);
+  assert.equal(r3.skippedDuplicates, 1);
+});
+
+test('Study.reviewSchedule, session ordering, reviewEvent, and ProfileState legacy backward compatibility work', () => {
   const ctx = loadWebCore();
   const Study = vm.runInContext('Study', ctx);
   const ProfileState = vm.runInContext('ProfileState', ctx);
   const params = ctx.MODEL_PARAMETERS;
 
-  // Fixed intervals: 1, 3, 7, 14, 30, capped at 30; miss resets to 1 day
   assert.deepEqual({ ...Study.reviewSchedule('2026-01-01', 0, true) }, { streak: 1, due: '2026-01-02' });
   assert.deepEqual({ ...Study.reviewSchedule('2026-01-01', 1, true) }, { streak: 2, due: '2026-01-04' });
   assert.deepEqual({ ...Study.reviewSchedule('2026-01-01', 4, true) }, { streak: 5, due: '2026-01-31' });
@@ -115,7 +256,6 @@ test('Study.reviewSchedule, session ordering, reviewEvent, and ProfileState.merg
   ];
   const now = Date.parse('2026-03-10T12:00:00Z');
   const dayMs = 86_400_000;
-  // c1 has 4 reviews with low accuracy (should get lower predicted recall than c2)
   const reviews = [
     { cardId: 'c1', direction: 'ru-de', at: now - 10 * dayMs, day: '2026-02-28', correct: false, streak: 0, due: '2026-03-01' },
     { cardId: 'c1', direction: 'ru-de', at: now - 8 * dayMs, day: '2026-03-02', correct: false, streak: 0, due: '2026-03-03' },
@@ -129,26 +269,28 @@ test('Study.reviewSchedule, session ordering, reviewEvent, and ProfileState.merg
   const sess = Study.session(cards, reviews, now, params, 'ru-de', { total: 5, fresh: 2 });
   assert.equal(sess.reviewCount, 2);
   assert.equal(sess.newCount, 1);
-  // Lower-recall c1 must be queued before stronger c2
   assert.equal(sess.queue[0].card.id, 'c1');
   assert.equal(sess.queue[1].card.id, 'c2');
   assert.equal(sess.queue[2].card.id, 'c3');
 
-  // Opposite direction de-ru has no history yet -> all 3 cards are fresh (capped by fresh=2)
   const reverseSess = Study.session(cards, reviews, now, params, 'de-ru', { total: 5, fresh: 2 });
   assert.equal(reverseSess.reviewCount, 0);
   assert.equal(reverseSess.newCount, 2);
 
-  // reviewEvent records first attempt and prevents duplicate same-day review
   const ev = Study.reviewEvent(cards[0], reviews, now, true, params, 'ru-de');
   assert.equal(ev.cardId, 'c1');
   assert.equal(ev.streak, 1);
   assert.equal(Study.reviewEvent(cards[0], [...reviews, ev], now + 1000, false, params, 'ru-de'), null);
 
-  // ProfileState merge deduplicates same-day events and preserves state
+  // Legacy v1 state without articleMode still merges cleanly
+  const legacyState = {
+    version: 1, customCards: [], edits: [], reviews: [ev], excludedIds: [],
+    collections: [], activePack: 'all', direction: 'ru-de', limits: { total: 10, fresh: 6 },
+  };
   const empty = ProfileState.empty();
   assert.equal(ProfileState.hasData(empty), false);
-  const merged = ProfileState.mergeLegacy({ ...empty, reviews: [ev] }, { ...empty, reviews: [ev] });
+  const merged = ProfileState.mergeLegacy(legacyState, { ...empty, reviews: [ev] });
   assert.equal(merged.reviews.length, 1);
+  assert.equal(merged.articleMode, false);
   assert.equal(ProfileState.hasData(merged), true);
 });
