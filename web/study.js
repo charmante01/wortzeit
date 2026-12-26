@@ -40,6 +40,67 @@ const Study = (() => {
     };
   }
 
+  function pwlSegments(value, edges) {
+    const out = [];
+    for (let i = 0; i < edges.length - 1; i++) {
+      const start = edges[i];
+      const stop = edges[i + 1];
+      out.push(Math.min(Math.max(value - start, 0), stop - start));
+    }
+    return out;
+  }
+
+  function numericFeatures(input, model) {
+    const {deltaDays, seen, correct, length, pos} = input;
+    const seconds = deltaDays * 86400;
+    const logTime = Number.isFinite(seconds) ? Math.log1p(seconds) : Math.log(deltaDays) + Math.log(86400);
+    const wrong = seen - correct;
+    const logCorrect = Math.log1p(correct);
+    const logWrong = Math.log1p(wrong);
+    const logSeen = Math.log1p(seen);
+    const accSm = (correct + 1) / (seen + 2);
+    const recipe = model.feature_recipe || "original";
+    if (recipe === "original") {
+      return [logTime, logCorrect, logWrong, accSm, logSeen, length];
+    }
+    if (recipe !== "pwl_interactions_v3" && recipe !== "mono_interactions_v3") {
+      throw new Error("Unsupported model feature_recipe: " + recipe);
+    }
+    const tKnots = model.elapsed_time_knots_seconds.map(k => Math.log1p(k));
+    const tEdges = model.time_start_at_first_knot === false
+      ? [0, ...tKnots, Infinity]
+      : [...tKnots, Infinity];
+    const tSeg = pwlSegments(logTime, tEdges);
+    const errSm = 1 - accSm;
+    const accRaw = seen > 0 ? correct / seen : 0;
+    const zeroW = wrong === 0 ? 1 : 0;
+    const seenSeg = pwlSegments(logSeen, [0, ...model.history_seen_knots.map(k => Math.log1p(k)), Infinity]);
+    const wrongSeg = pwlSegments(logWrong, [0, ...model.history_wrong_knots.map(k => Math.log1p(k)), Infinity]);
+    const wlSeg = pwlSegments(length, [0, ...model.word_length_knots, Infinity]);
+    const mp = model.major_pos_vocabulary.map(tag => Number(tag === pos));
+    const shortWl = length <= 3 ? 1 : 0;
+    const longWl = length >= 7 ? 1 : 0;
+    return [
+      ...tSeg.map(s => s * accSm),
+      ...tSeg.map(s => s * errSm),
+      logCorrect,
+      accRaw,
+      accSm,
+      zeroW,
+      logWrong * logWrong,
+      logSeen * accSm,
+      logWrong * accSm,
+      ...seenSeg,
+      ...wrongSeg,
+      ...wlSeg,
+      ...mp.map(m => m * length),
+      ...mp.map(m => m * shortWl),
+      ...mp.map(m => m * longWl),
+      ...mp.map(m => m * accSm),
+      ...mp.map(m => m * logSeen),
+    ];
+  }
+
   function assess(input, model) {
     const {deltaDays, seen, correct, length, pos} = input;
     const c = model.coverage;
@@ -50,8 +111,7 @@ const Study = (() => {
       deltaDays < c.typical_delta_days_min || deltaDays > c.typical_delta_days_max ||
       length < c.typical_word_length_min || length > c.typical_word_length_max ||
       (Object.hasOwn(c.pos_train_counts, pos) ? c.pos_train_counts[pos] : 0) < c.minimum_pos_train_rows;
-    const numeric = [Math.log1p(deltaDays * 86400), Math.log1p(correct), Math.log1p(seen - correct),
-      (correct + 1) / (seen + 2), Math.log1p(seen), length];
+    const numeric = numericFeatures(input, model);
     const features = numeric.map((value, i) => (value - model.numeric_means[i]) / model.numeric_scales[i]);
     features.push(...model.part_of_speech_vocabulary.map(tag => Number(tag === pos)));
     const z = model.intercept + features.reduce((sum, value, i) => sum + value * model.coefficients[i], 0);

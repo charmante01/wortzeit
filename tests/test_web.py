@@ -36,6 +36,7 @@ def test_markdown_local_links_resolve():
         ROOT / "README.md",
         ROOT / "web" / "README.md",
         ROOT / "evaluation" / "README.md",
+        ROOT / "evaluation" / "RESEARCH_REPORT.md",
     ]
     link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
     img_re = re.compile(r'<img\s+[^>]*src="([^"]+)"')

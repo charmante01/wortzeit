@@ -11,6 +11,7 @@ from scipy.special import expit
 
 from audit import (BASELINE, RESULTS, calibration, design, loss, metrics, original_numeric,
                    predict_array, read_events, save_json, slice_metrics)
+from features import predict_v3_array
 
 KNOTS = [60, 3600, 86400, 7 * 86400, 30 * 86400]
 L2 = 0.0001
@@ -83,6 +84,8 @@ def fit(train, recipe, provenance):
 
 def predict(frame, model):
     recipe = model.get("feature_recipe", "original")
+    if recipe in ("pwl_interactions_v3", "mono_interactions_v3"):
+        return predict_v3_array(frame, model)
     return predict_array(design(frame, model, numeric_features(frame, recipe)), model)
 
 

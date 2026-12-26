@@ -29,6 +29,68 @@ function loadWebCore() {
   return context;
 }
 
+function pwlSegmentsRef(value, edges) {
+  const out = [];
+  for (let i = 0; i < edges.length - 1; i++) {
+    out.push(Math.min(Math.max(value - edges[i], 0), edges[i + 1] - edges[i]));
+  }
+  return out;
+}
+
+function expectedProbability(input, modelJson) {
+  const { deltaDays, seen, correct, length, pos } = input;
+  const seconds = deltaDays * 86400;
+  const logTime = Math.log1p(seconds);
+  const wrong = seen - correct;
+  const logCorrect = Math.log1p(correct);
+  const logWrong = Math.log1p(wrong);
+  const logSeen = Math.log1p(seen);
+  const accSm = (correct + 1) / (seen + 2);
+  const recipe = modelJson.feature_recipe || 'original';
+
+  let numeric;
+  if (recipe === 'original') {
+    numeric = [logTime, logCorrect, logWrong, accSm, logSeen, length];
+  } else {
+    const tKnots = modelJson.elapsed_time_knots_seconds.map((k) => Math.log1p(k));
+    const tEdges = modelJson.time_start_at_first_knot === false ? [0, ...tKnots, Infinity] : [...tKnots, Infinity];
+    const tSeg = pwlSegmentsRef(logTime, tEdges);
+    const errSm = 1 - accSm;
+    const accRaw = seen > 0 ? correct / seen : 0;
+    const zeroW = wrong === 0 ? 1 : 0;
+    const seenSeg = pwlSegmentsRef(logSeen, [0, ...modelJson.history_seen_knots.map((k) => Math.log1p(k)), Infinity]);
+    const wrongSeg = pwlSegmentsRef(logWrong, [0, ...modelJson.history_wrong_knots.map((k) => Math.log1p(k)), Infinity]);
+    const wlSeg = pwlSegmentsRef(length, [0, ...modelJson.word_length_knots, Infinity]);
+    const mp = modelJson.major_pos_vocabulary.map((t) => Number(t === pos));
+    const shortWl = length <= 3 ? 1 : 0;
+    const longWl = length >= 7 ? 1 : 0;
+    numeric = [
+      ...tSeg.map((s) => s * accSm),
+      ...tSeg.map((s) => s * errSm),
+      logCorrect,
+      accRaw,
+      accSm,
+      zeroW,
+      logWrong * logWrong,
+      logSeen * accSm,
+      logWrong * accSm,
+      ...seenSeg,
+      ...wrongSeg,
+      ...wlSeg,
+      ...mp.map((m) => m * length),
+      ...mp.map((m) => m * shortWl),
+      ...mp.map((m) => m * longWl),
+      ...mp.map((m) => m * accSm),
+      ...mp.map((m) => m * logSeen),
+    ];
+  }
+  const feats = numeric.map((v, i) => (v - modelJson.numeric_means[i]) / modelJson.numeric_scales[i]);
+  feats.push(...modelJson.part_of_speech_vocabulary.map((t) => Number(t === pos)));
+  const z = modelJson.intercept + feats.reduce((s, v, i) => s + v * modelJson.coefficients[i], 0);
+  const sig = z >= 0 ? 1 / (1 + Math.exp(-z)) : Math.exp(z) / (1 + Math.exp(z));
+  return Math.max(modelJson.prediction_clip, Math.min(sig, 1 - modelJson.prediction_clip));
+}
+
 test('all web JavaScript files pass node --check syntax validation', () => {
   const files = [
     'app.js',
@@ -62,28 +124,37 @@ test('bundled decks contain 40 starter cards and 120 level cards (160 total)', (
   assert.deepEqual(byLevel, { A1: 40, A2: 40, B1: 40 });
 });
 
-test('Study.assess matches model.json formula and coverage boundaries', () => {
+test('Study.assess matches model.json formula (v3 and backward-compatible v1) and coverage boundaries', () => {
   const ctx = loadWebCore();
   const modelJson = JSON.parse(readFileSync(join(root, 'model.json'), 'utf8'));
+  const v1Json = JSON.parse(readFileSync(join(root, 'hlr-comparison', 'reference', 'logistic_model.json'), 'utf8'));
   const Study = vm.runInContext('Study', ctx);
   const params = ctx.MODEL_PARAMETERS;
 
   // Verify model-parameters.js mirrors model.json
   assert.equal(params.intercept, modelJson.intercept);
   assert.deepEqual(Array.from(params.coefficients), modelJson.coefficients);
+  assert.equal(params.feature_recipe, modelJson.feature_recipe);
 
   // Representative in-range case (same as demo.py: Schule, 10 seen, 8 correct, 2 days)
-  const inRange = Study.assess({ deltaDays: 2, seen: 10, correct: 8, length: 6, pos: 'n' }, params);
+  const sample = { deltaDays: 2, seen: 10, correct: 8, length: 6, pos: 'n' };
+  const inRange = Study.assess(sample, params);
   assert.equal(inRange.status, 'in_range');
   assert.ok(inRange.probability > 0 && inRange.probability < 1);
+  assert.ok(Math.abs(inRange.probability - expectedProbability(sample, modelJson)) < 1e-12);
 
-  // Check exact sigmoid formula against model.json
-  const numeric = [Math.log1p(2 * 86400), Math.log1p(8), Math.log1p(2), 9 / 12, Math.log1p(10), 6];
-  const feats = numeric.map((v, i) => (v - modelJson.numeric_means[i]) / modelJson.numeric_scales[i]);
-  feats.push(...modelJson.part_of_speech_vocabulary.map((t) => Number(t === 'n')));
-  const z = modelJson.intercept + feats.reduce((s, v, i) => s + v * modelJson.coefficients[i], 0);
-  const expected = 1 / (1 + Math.exp(-z));
-  assert.ok(Math.abs(inRange.probability - expected) < 1e-12);
+  // Monotonicity check for delta >= monotonic_from_seconds (180s = 3 min)
+  const monoDays = [180 / 86400, 1 / 24, 1, 2, 7, 30, 180];
+  const monoProbs = monoDays.map((d) => Study.assess({ ...sample, deltaDays: d }, params).probability);
+  for (let i = 1; i < monoProbs.length; i++) {
+    assert.ok(monoProbs[i] <= monoProbs[i - 1] + 1e-12);
+  }
+
+  // Backward compatibility: legacy v1 parameters (feature_recipe absent -> "original")
+  const legacyParams = { ...v1Json, coverage: modelJson.coverage };
+  const legacyRes = Study.assess(sample, legacyParams);
+  assert.equal(legacyRes.status, 'in_range');
+  assert.ok(Math.abs(legacyRes.probability - expectedProbability(sample, v1Json)) < 1e-12);
 
   // Cold start -> outside_training
   const cold = Study.assess({ deltaDays: 0, seen: 0, correct: 0, length: 6, pos: 'n' }, params);

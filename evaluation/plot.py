@@ -15,14 +15,16 @@ def main():
     figure, (ax, intervals) = plt.subplots(1, 2, figsize=(11.5, 4.5), layout="constrained")
     ax.plot([.65, 1], [.65, 1], "--", color=".5", label="Идеальная калибровка")
     before = bins.loc[bins.model.eq("v1")].drop(columns="model").reset_index(drop=True)
-    after = bins.loc[bins.model.eq("v2")].drop(columns="model").reset_index(drop=True)
+    after_name = "v3" if bins.model.eq("v3").any() else "v2"
+    after = bins.loc[bins.model.eq(after_name)].drop(columns="model").reset_index(drop=True)
     unchanged = before.equals(after)
-    colors = {"v1": "#315b9b"} if unchanged else {"v1": "#315b9b", "v2": "#b24c24"}
-    styles = {"v1": ("o", "-"), "v2": ("s", ":")}
+    colors = {"v1": "#315b9b"} if unchanged else {"v1": "#315b9b", after_name: "#b24c24"}
+    styles = {"v1": ("o", "-"), after_name: ("s", "--")}
+    labels = {"v1": "v1 Logistic", after_name: f"{after_name} Compact PWL"}
     for i, model in enumerate(colors):
         marker, style = styles[model]
         b = bins.loc[bins.model.eq(model) & bins.rows.ge(100)].sort_values("from")
-        label = "Логистическая регрессия" if unchanged else model
+        label = "Логистическая регрессия" if unchanged else labels[model]
         ax.plot(b.predicted, b.observed, linestyle=style, marker=marker, color=colors[model], label=label)
         rows = slices.loc[slices.model.eq(model) & slices["slice"].eq("interval")].set_index("group")
         x = np.arange(len(INTERVAL_LABELS))
