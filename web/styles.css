@@ -134,7 +134,7 @@
   --forgot-bg: #2B151C;
   --forgot-hover: #381B24;
   --forgot-border: #B3586A;
-  --forgot-ink: #FBB5C0;
+  --forgot-ink: #FFD6DE;
 
   --pos: #59D3A6;
   --neg: #F88999;
@@ -866,7 +866,7 @@ kbd {
 }
 .grades { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grades button { justify-content: space-between; text-align: left; min-height: 60px; padding: 12px 20px; border-radius: 15px; }
-.grades small { display: block; font-size: var(--text-meta); font-weight: 550; margin-top: 2px; opacity: 0.88; }
+.grades small { display: block; font-size: var(--text-meta); font-weight: 550; margin-top: 2px; opacity: 0.92; }
 .forgot {
   background: var(--forgot-bg);
   border-color: var(--forgot-border);
