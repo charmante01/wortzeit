@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "wortzeit-google-v1";
+const CACHE_NAME = "wortzeit-google-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -67,6 +67,22 @@ self.addEventListener("fetch", event => {
           })
           .catch(() => cached)
       )
+    );
+    return;
+  }
+
+  // Network-first for app shell code/styles so updates apply immediately online and still work offline.
+  if (/\.(?:html|css|js|webmanifest)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response && response.ok && response.type === "basic") {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }
