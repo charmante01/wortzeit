@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#16336B">
-  <meta name="description" content="Wortzeit — немецкие карточки с локальной ML-оценкой вероятности вспоминания и офлайн-режимом.">
+  <meta name="theme-color" content="#0B57D0">
+  <meta name="description" content="Wortzeit — немецкие карточки с локальной ML-оценкой вероятности вспоминания, интерактивной кривой забывания и офлайн-режимом.">
   <title>Wortzeit — немецкие карточки</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400&display=swap" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400&display=swap"></noscript>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400..800&family=Source+Serif+4:ital,wght@0,400..700;1,400&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400..800&family=Source+Serif+4:ital,wght@0,400..700;1,400&display=swap"></noscript>
   <link rel="stylesheet" href="styles.css">
+  <link rel="preload" as="image" href="assets/studio-accent.webp" fetchpriority="high">
   <script defer src="model-parameters.js"></script>
   <script defer src="cards.js"></script>
   <script defer src="level-cards.js"></script>
@@ -21,6 +22,7 @@
   <script defer src="dictionary-audio.js"></script>
   <script defer src="pronunciation.js"></script>
   <script defer src="profile-state.js"></script>
+  <script defer src="motion.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -28,11 +30,17 @@
     <header class="topbar">
       <div class="topbar-inner">
         <a class="brand" href="#today">
-          <span class="brand-mark" aria-hidden="true">W</span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="brand-clover" viewBox="0 0 36 36" width="36" height="36">
+              <path d="M18 1.5c3.4 0 5.4 2.1 7.6 3.5 2.2 1.4 5.1 1.6 6.8 3.9 1.7 2.3 1.1 5.1 1.9 7.6.8 2.5 2.2 4.8 1.4 7.5-.8 2.7-3.4 4-5.2 5.9-1.8 1.9-2.8 4.6-5.5 5.3-2.7.7-5.1-.8-7-1.6-1.9.8-4.3 2.3-7 1.6-2.7-.7-3.7-3.4-5.5-5.3-1.8-1.9-4.4-3.2-5.2-5.9-.8-2.7.6-5 1.4-7.5.8-2.5.2-5.3 1.9-7.6 1.7-2.3 4.6-2.5 6.8-3.9C12.6 3.6 14.6 1.5 18 1.5Z" fill="currentColor"/>
+              <path d="M9.8 12.6 13.3 23.8 18 14.6 22.7 23.8 26.2 12.6" fill="none" stroke="#FFFFFF" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
           <span class="brand-word">Wortzeit</span>
         </a>
 
-        <nav class="main-nav" aria-label="Разделы">
+        <nav class="main-nav" id="main-nav" aria-label="Разделы">
+          <span id="nav-slider" class="sliding-pill" aria-hidden="true"></span>
           <a href="#today" data-page="today">Сегодня</a>
           <a href="#deck" data-page="deck">Мои слова</a>
           <a href="#progress" data-page="progress">Прогресс</a>
@@ -64,9 +72,9 @@
           <div class="study-header-right">
             <div class="session-heading">
               <span class="queue-summary">
-                <span><i class="queue-dot review" aria-hidden="true"></i>Повтор <strong id="review-count">0</strong></span>
-                <span><i class="queue-dot new" aria-hidden="true"></i>Новые <strong id="new-count">0</strong></span>
-                <span id="retry-summary" hidden><i class="queue-dot retry" aria-hidden="true"></i>Ошибки <strong id="retry-count">0</strong></span>
+                <span class="queue-pill"><i class="queue-dot review" aria-hidden="true"></i>Повтор <strong id="review-count">0</strong></span>
+                <span class="queue-pill"><i class="queue-dot new" aria-hidden="true"></i>Новые <strong id="new-count">0</strong></span>
+                <span id="retry-summary" class="queue-pill is-retry" hidden><i class="queue-dot retry" aria-hidden="true"></i>Ошибки <strong id="retry-count">0</strong></span>
               </span>
               <span class="study-count">Готово <strong id="done-count">0</strong><span id="session-count"></span></span>
             </div>
@@ -77,7 +85,10 @@
           </div>
         </header>
 
-        <progress id="session-progress" value="0" max="10" aria-label="Ход сегодняшней сессии"></progress>
+        <div class="progress-shell">
+          <progress id="session-progress" value="0" max="10" aria-label="Ход сегодняшней сессии"></progress>
+          <span id="session-progress-bar" class="progress-expressive" aria-hidden="true"></span>
+        </div>
 
         <div class="study-layout">
           <div class="study-stage">
@@ -85,7 +96,8 @@
               <label class="study-pack"><span class="sr-only">Колода</span><select id="study-pack" aria-label="Колода занятия"></select></label>
               <div class="direction-field">
                 <span class="sr-only">Направление</span>
-                <div class="direction-toggle" role="group" aria-label="Направление карточек">
+                <div id="direction-toggle" class="direction-toggle" role="group" aria-label="Направление карточек">
+                  <span id="direction-slider" class="sliding-pill is-accent" aria-hidden="true"></span>
                   <button type="button" data-direction="ru-de" aria-label="С русского на немецкий" aria-pressed="false">RU → DE</button>
                   <button type="button" data-direction="de-ru" aria-label="С немецкого на русский" aria-pressed="false">DE → RU</button>
                 </div>
@@ -141,8 +153,14 @@
               </div>
 
               <div id="pronunciation" class="pronunciation" hidden>
-                <button id="speak-word" class="button secondary sound-button" type="button" aria-pressed="false" title="Озвучить слово (R)"><span aria-hidden="true">♪</span> Озвучить слово</button>
-                <button id="speak-example" class="button secondary sound-button" type="button" aria-pressed="false"><span aria-hidden="true">♪</span> Озвучить пример</button>
+                <button id="speak-word" class="button secondary sound-button" type="button" aria-pressed="false" title="Озвучить слово (R)">
+                  <span class="sound-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  <span>Озвучить слово</span>
+                </button>
+                <button id="speak-example" class="button secondary sound-button" type="button" aria-pressed="false">
+                  <span class="sound-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  <span>Озвучить пример</span>
+                </button>
                 <p id="sound-hint" class="sound-hint" hidden>По нажатию немецкое слово ищется в Викисловаре.</p>
                 <p id="sound-status" class="sound-status" role="status" hidden></p>
                 <a id="sound-credit" class="sound-credit" target="_blank" rel="noopener noreferrer" hidden></a>
@@ -180,7 +198,12 @@
           <aside class="ml-studio-rail" aria-label="ML-аналитика карточки">
             <details id="ml-inspector" class="ml-inspector">
               <summary class="ml-summary">
-                <span class="ml-summary-title">Почему эта карточка?</span>
+                <span class="ml-summary-lead">
+                  <svg class="ml-spark" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                    <path d="M10 1.5C10.7 6.3 13.7 9.3 18.5 10c-4.8.7-7.8 3.7-8.5 8.5-.7-4.8-3.7-7.8-8.5-8.5 4.8-.7 7.8-3.7 8.5-8.5Z" fill="currentColor"/>
+                  </svg>
+                  <span class="ml-summary-title">Почему эта карточка?</span>
+                </span>
                 <span class="ml-summary-meta">
                   <span id="ml-summary-prob" class="ml-prob-readout"></span>
                   <span id="ml-summary-status" class="ml-status"></span>
@@ -216,11 +239,13 @@
                     <h2 id="ml-curve-title">Кривая забывания</h2>
                     <span id="ml-curve-caption" class="ml-formula-hint"></span>
                   </div>
-                  <svg id="forgetting-curve-svg" class="forgetting-curve" viewBox="0 0 340 176" role="img" aria-labelledby="ml-curve-svg-title ml-curve-svg-desc">
-                    <title id="ml-curve-svg-title">Кривая прогнозируемой вероятности вспоминания</title>
-                    <desc id="ml-curve-svg-desc">График зависимости p(recall) от времени с последнего повторения в логарифмической шкале от 1 минуты до 30 дней.</desc>
-                  </svg>
-                  <p class="ml-micro-note">Логарифмическая шкала (1м → 30д). Зона 80–90% — ориентир устойчивого запоминания.</p>
+                  <div class="curve-stage">
+                    <svg id="forgetting-curve-svg" class="forgetting-curve" viewBox="0 0 340 184" role="img" aria-labelledby="ml-curve-svg-title ml-curve-svg-desc">
+                      <title id="ml-curve-svg-title">Кривая прогнозируемой вероятности вспоминания</title>
+                      <desc id="ml-curve-svg-desc">График зависимости p(recall) от времени с последнего повторения в логарифмической шкале от 1 минуты до 30 дней.</desc>
+                    </svg>
+                    <p id="curve-scrub-hint" class="ml-micro-note">Наведи курсор на график, чтобы проверить прогноз на любой будущий день (1м → 30д).</p>
+                  </div>
                 </section>
 
                 <section class="ml-section" aria-labelledby="ml-contrib-title">
@@ -242,6 +267,14 @@
                   </div>
                   <p id="ml-queue-interleave-note" class="ml-micro-note" hidden>Карточки с малым числом данных чередуются с ML-очередью, чтобы не застревать в конце списка.</p>
                   <p id="ml-queue-empty" class="ml-muted-note" hidden></p>
+                  <div id="ml-slope-wrap" class="ml-slope-wrap" hidden>
+                    <div class="ml-slope-headers" aria-hidden="true">
+                      <span>По дате</span>
+                      <span>Сдвиг ранга</span>
+                      <span>ML-порядок</span>
+                    </div>
+                    <svg id="ml-slope-svg" class="ml-slope-svg" role="img" aria-label="Сравнение порядка очереди по дате и по ML-модели"></svg>
+                  </div>
                   <div id="ml-queue-table-wrap" class="ml-queue-table-wrap" hidden>
                     <table class="ml-queue-table">
                       <thead>
@@ -262,15 +295,57 @@
             </details>
 
             <div class="studio-editorial-note">
-              <img class="studio-art" src="assets/studio-accent.webp" width="480" height="270" fetchpriority="high" alt="">
+              <div class="studio-art-frame">
+                <img class="studio-art" src="assets/studio-accent.webp" width="480" height="270" fetchpriority="high" decoding="sync" alt="">
+              </div>
               <div class="studio-art-copy">
-                <p class="studio-art-lead">Ранжирование на устройстве</p>
-                <p class="studio-art-desc">Логистическая регрессия оценивает риск забывания прямо в браузере и поднимает уязвимые слова выше в очереди повторения.</p>
-                <button id="open-ml-from-card" class="studio-open-btn" type="button">Открыть разбор модели <span aria-hidden="true">→</span></button>
+                <p class="studio-art-lead">Локальный ML-движок памяти</p>
+                <p class="studio-art-desc">Модель на 1,16 млн немецких сессий Duolingo работает полностью в браузере, считает риск забывания и поднимает уязвимые слова выше.</p>
+                <button id="open-ml-from-card" class="studio-open-btn" type="button">Открыть ML-студию <span aria-hidden="true">→</span></button>
               </div>
             </div>
           </aside>
         </div>
+
+        <!-- Multi-Plane 2.5D Scroll-Driven Story Band (DemoLab nano-banana-parallax + research-visuals) -->
+        <section class="ml-story-band" id="ml-story-band" aria-labelledby="ml-story-title">
+          <div class="story-plane story-plane-far" data-depth="-0.35" aria-hidden="true">
+            <span class="story-orb is-cobalt"></span>
+            <span class="story-orb is-iris"></span>
+            <span class="story-orb is-emerald"></span>
+          </div>
+          <div class="story-plane story-plane-near" data-depth="0.55" aria-hidden="true">
+            <svg class="story-shape shape-clover" viewBox="0 0 64 64" width="64" height="64">
+              <path d="M32 4c6 0 9.6 3.7 13.5 6.2 3.9 2.5 9.1 2.8 12.1 6.9 3 4.1 2 9.1 3.4 13.5 1.4 4.4 3.9 8.5 2.5 13.3-1.4 4.8-6 7.1-9.2 10.5-3.2 3.4-5 8.2-9.8 9.4-4.8 1.2-9.1-1.4-12.5-2.8-3.4 1.4-7.7 4-12.5 2.8-4.8-1.2-6.6-6-9.8-9.4-3.2-3.4-7.8-5.7-9.2-10.5-1.4-4.8 1.1-8.9 2.5-13.3 1.4-4.4.4-9.4 3.4-13.5 3-4.1 8.2-4.4 12.1-6.9C22.4 7.7 26 4 32 4Z" fill="currentColor"/>
+            </svg>
+            <svg class="story-shape shape-arch" viewBox="0 0 80 48" width="80" height="48">
+              <path d="M8 44A32 32 0 0 1 72 44" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="story-plane story-plane-mid" data-depth="0.14">
+            <div class="story-head">
+              <h2 id="ml-story-title">Как модель выбирает следующее слово</h2>
+              <p>Три шага от хронологического датасета Duolingo до живого ранжирования очереди в твоём браузере, без сервера и без передачи личной истории.</p>
+            </div>
+            <div class="story-pipeline">
+              <article class="story-step">
+                <span class="story-metric">1,16 млн</span>
+                <p class="story-step-title">Обучение на хронологических сессиях</p>
+                <p class="story-step-desc">Логистическая регрессия обучена на 1 162 072 немецких сессиях Duolingo (<code>log loss 0.328</code> на отложенном тесте против <code>0.335</code> у базового среднего).</p>
+              </article>
+              <article class="story-step">
+                <span class="story-metric">30 весов</span>
+                <p class="story-step-title">Проверка границ применимости</p>
+                <p class="story-step-desc">6 числовых признаков и 24 тега частей речи. Перед прогнозом модель проверяет историю и интервал (96 с – 218 дн.), честно отсекая холодный старт (<code>outside_training</code>).</p>
+              </article>
+              <article class="story-step">
+                <span class="story-metric">1 : 1</span>
+                <p class="story-step-title">Смешанная очередь на устройстве</p>
+                <p class="story-step-desc">Карточки <code>in_range</code> сортируются по минимальному <code>p(recall)</code> и чередуются с обычным расписанием, а вклад признаков и кривая забывания доступны прямо во время занятия.</p>
+              </article>
+            </div>
+          </div>
+        </section>
       </section>
 
       <section id="deck" aria-labelledby="deck-title" hidden>

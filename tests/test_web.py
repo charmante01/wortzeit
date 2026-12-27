@@ -26,6 +26,7 @@ def test_web_index_assets_and_starter_audio_exist():
         "dictionary-audio.js",
         "pronunciation.js",
         "profile-state.js",
+        "motion.js",
         "app.js",
     ):
         assert asset in html, f"web/index.html missing reference to {asset}"

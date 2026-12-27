@@ -37,6 +37,7 @@ test('all web JavaScript files including Service Worker pass node --check syntax
     'dictionary-audio.js',
     'level-cards.js',
     'model-parameters.js',
+    'motion.js',
     'profile-state.js',
     'pronunciation.js',
     'study.js',
@@ -293,4 +294,33 @@ test('Study.reviewSchedule, session ordering, reviewEvent, and ProfileState lega
   assert.equal(merged.reviews.length, 1);
   assert.equal(merged.articleMode, false);
   assert.equal(ProfileState.hasData(merged), true);
+});
+
+test('WortzeitMotion exposes Material 3 Expressive spring presets and reduced-motion settlement', () => {
+  const ctx = vm.createContext({
+    console,
+    Math,
+    Object,
+    Array,
+    WeakMap,
+    Number,
+    performance: { now: () => 0 },
+  });
+  ctx.globalThis = ctx;
+  vm.runInContext(readFileSync(join(webDir, 'motion.js'), 'utf8'), ctx, { filename: 'web/motion.js' });
+  const Motion = ctx.WortzeitMotion;
+  assert.ok(Motion);
+  assert.ok(Motion.PRESETS.defaultSpatial.dampingRatio < 1);
+  assert.equal(Motion.PRESETS.defaultEffects.dampingRatio, 1);
+
+  let settledVal = null;
+  let completed = false;
+  Motion.spring({
+    from: 0,
+    to: 42,
+    onUpdate: (v) => { settledVal = v; },
+    onComplete: () => { completed = true; },
+  });
+  assert.equal(settledVal, 42);
+  assert.equal(completed, true);
 });

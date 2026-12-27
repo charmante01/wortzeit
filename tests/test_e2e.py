@@ -155,6 +155,14 @@ def test_wortzeit_e2e_user_journeys(web_server: str, tmp_path: Path):
         expect(page.locator("#ml-status-code")).to_have_text("in_range")
         expect(page.locator("#ml-contributions .ml-contrib-row")).to_have_count(7)
         assert page.locator("#forgetting-curve-svg path").count() >= 2
+        # Interactive forgetting-curve scrubber updates live forecast hint
+        curve_box = page.locator("#forgetting-curve-svg").bounding_box()
+        assert curve_box is not None
+        page.mouse.move(curve_box["x"] + curve_box["width"] * 0.72, curve_box["y"] + curve_box["height"] * 0.5)
+        expect(page.locator("#curve-scrub-hint")).to_contain_text("p(recall) =")
+        # Visual LineUp slopegraph renders curves for multi-card due queue
+        expect(page.locator("#ml-slope-wrap")).to_be_visible()
+        assert page.locator("#ml-slope-svg path").count() == 3
         queue_rows = page.locator("#ml-queue-body tr")
         expect(queue_rows).to_have_count(3)
         expect(queue_rows.nth(0)).to_contain_text("die Wohnung")

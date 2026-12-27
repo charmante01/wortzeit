@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "wortzeit-offline-v4";
+const CACHE_NAME = "wortzeit-google-v1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -18,6 +18,7 @@ const CORE_ASSETS = [
   "./dictionary-audio.js",
   "./pronunciation.js",
   "./profile-state.js",
+  "./motion.js",
   "./app.js",
 ];
 
