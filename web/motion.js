@@ -279,6 +279,15 @@
     let pointerX = 0;
     let pointerY = 0;
     let ticking = false;
+    let inView = true;
+
+    if (typeof IntersectionObserver === "function") {
+      const io = new IntersectionObserver(entries => {
+        inView = entries.some(e => e.isIntersecting);
+        if (inView) schedule();
+      }, {rootMargin: "120px 0px"});
+      io.observe(bandEl);
+    }
 
     function render() {
       ticking = false;
@@ -286,6 +295,7 @@
         for (const {el} of layers) el.style.transform = "";
         return;
       }
+      if (!inView) return;
       const rect = bandEl.getBoundingClientRect();
       const vh = window.innerHeight || 900;
       // Normalized progress p in [-1, 1] as section travels through viewport

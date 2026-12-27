@@ -7,7 +7,7 @@
     radial-gradient(ellipse 68% 42% at 14% -4%, rgba(211, 227, 253, 0.72), transparent 66%),
     radial-gradient(ellipse 62% 40% at 88% 4%, rgba(234, 221, 255, 0.56), transparent 66%),
     radial-gradient(ellipse 50% 34% at 50% 106%, rgba(196, 238, 208, 0.34), transparent 70%);
-  --topbar-bg: rgba(248, 250, 253, 0.82);
+  --topbar-bg: rgba(248, 250, 253, 0.94);
   --paper: #FFFFFF;
   --paper-stack: #F3F6FC;
   --paper-back: #FAFCFF;
@@ -113,7 +113,7 @@
     radial-gradient(ellipse 68% 42% at 16% -6%, rgba(11, 87, 208, 0.24), transparent 66%),
     radial-gradient(ellipse 60% 38% at 86% 6%, rgba(124, 77, 255, 0.18), transparent 66%),
     radial-gradient(ellipse 52% 36% at 50% 108%, rgba(20, 108, 46, 0.13), transparent 70%);
-  --topbar-bg: rgba(15, 19, 28, 0.80);
+  --topbar-bg: rgba(15, 19, 28, 0.94);
   --paper: #141925;
   --paper-stack: #101520;
   --paper-back: #171F30;
@@ -260,8 +260,8 @@ h1, h2, h3, p { margin: 0; }
   top: 0;
   z-index: 25;
   background: var(--topbar-bg);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
 .topbar-inner {
@@ -1259,13 +1259,12 @@ kbd {
 .story-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(42px);
-  opacity: 0.42;
+  opacity: 0.72;
 }
-:root[data-theme="dark"] .story-orb { opacity: 0.24; }
-.story-orb.is-cobalt { width: 280px; height: 280px; top: -110px; left: -60px; background: var(--der-bg); }
-.story-orb.is-iris { width: 260px; height: 260px; bottom: -110px; right: 12%; background: var(--iris-tint); }
-.story-orb.is-emerald { width: 220px; height: 220px; top: -60px; right: -40px; background: var(--das-bg); }
+:root[data-theme="dark"] .story-orb { opacity: 0.42; }
+.story-orb.is-cobalt { width: 340px; height: 340px; top: -130px; left: -80px; background: radial-gradient(circle, var(--der-bg) 0%, transparent 72%); }
+.story-orb.is-iris { width: 320px; height: 320px; bottom: -130px; right: 10%; background: radial-gradient(circle, var(--iris-tint) 0%, transparent 72%); }
+.story-orb.is-emerald { width: 280px; height: 280px; top: -80px; right: -60px; background: radial-gradient(circle, var(--das-bg) 0%, transparent 72%); }
 .story-shape { position: absolute; opacity: 0.13; }
 .story-shape.shape-clover { top: 20px; right: 28px; color: var(--iris); }
 .story-shape.shape-arch { bottom: -6px; right: 32px; color: var(--accent); opacity: 0.11; }
@@ -1590,10 +1589,21 @@ textarea {
   .ml-story-band { margin-top: 32px; padding: 24px 18px; border-radius: 24px; }
 }
 
+@media (max-width: 440px) {
+  .study-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .study-pack { grid-column: 1 / -1; }
+  .article-mode-field { grid-column: auto; }
+  .direction-toggle { width: 100%; }
+  .mode-switch { width: auto; padding: 6px 11px; gap: 7px; }
+  .grades button { min-height: 58px; padding: 10px 12px; }
+}
+
 @media (max-width: 360px) {
   .grades { gap: 8px; }
-  .grades .button { padding-inline: 8px; }
+  .grades .button { padding-inline: 8px; font-size: var(--text-meta); }
   .queue-summary { gap: 5px; }
+  .metrics { grid-template-columns: minmax(0, 1fr); }
+  .metric + .metric { border-left: 0; border-top: 1px solid var(--line); }
 }
 
 @media (prefers-reduced-motion: reduce) {
