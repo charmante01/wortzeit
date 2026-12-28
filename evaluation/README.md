@@ -1,64 +1,66 @@
-# Аудит модели и история улучшений
+# Logistic Regression Audit & Model History
 
-> **Обновление (`v3`):** Проведено расширенное исследование — офлайн-оценка политики очереди (Queue / Ranking Evaluation), диагностика перекалибровки на коротких интервалах (`< 1 мин`) и сравнение с `LightGBM`, `HistGradientBoosting` и откалиброванным `HLR`. По результатам строго хронологического отбора на `validation` в проект интегрирована компактная модель `pwl_interactions_v3` (`116` параметров, `9,7 КБ` в браузере), снизившая log loss на тесте с `0,328146` до **`0,326785`** и смещение на `< 1 мин` с `+14,05 п.п.` до **`+0,73 п.п.`** без регрессии на длинных интервалах. Подробный англоязычный отчёт и графики: **[RESEARCH_REPORT.md](RESEARCH_REPORT.md)**.
+> **Update (`v3`):** Following offline queue/ranking evaluation, `< 1 min` short-interval calibration diagnostics, and benchmark comparisons against `LightGBM`, `HistGradientBoosting`, and Platt-calibrated `HLR`, a compact piecewise-linear logistic model (`pwl_interactions_v3`, `116` scalar parameters, `9.7 KB` in `web/model-parameters.js`) was selected strictly on `validation` and deployed in `model.json`. On the held-out test split, it reduced log loss from `0.328146` to **`0.326785`** and cut `< 1 min` calibration bias from `+14.05 pp` to **`+0.73 pp`** without regression on longer intervals. See the full report and figures in **[RESEARCH_REPORT.md](RESEARCH_REPORT.md)**.
 
-Ниже сохранены заметки по предыдущему аудиту базовой версии (`v1` / `v2`) и методу `assess()`.
+The sections below document the earlier baseline (`v1`/`v2`) audit and the `assess()` coverage-check design.
 
-## Что показали данные
+## Test-set slice diagnostics
 
-| Срез теста | Записей | Средний прогноз | Наблюдаемая доля | Разница |
-|---|---:|---:|---:|---:|
-| Все занятия | 145 261 | 89,17% | 89,53% | −0,36 п.п. |
-| Интервал меньше минуты | 419 | 90,57% | 76,51% | +14,05 п.п. |
-| Интервал больше 90 дней | 4 737 | 86,47% | 85,67% | +0,80 п.п. |
-| Одно упражнение за занятие | 90 223 | 89,27% | 88,12% | +1,15 п.п. |
-| Несколько упражнений | 55 038 | 89,01% | 91,85% | −2,84 п.п. |
-| Лексема отсутствовала в train | 14 | 87,08% | 77,14% | +9,94 п.п. |
+| Test slice | Rows | Mean predicted | Observed rate | Difference |
+| --- | ---: | ---: | ---: | ---: |
+| All sessions | 145,261 | 89.17% | 89.53% | -0.36 pp |
+| Interval under 1 minute | 419 | 90.57% | 76.51% | +14.05 pp |
+| Interval over 90 days | 4,737 | 86.47% | 85.67% | +0.80 pp |
+| Single exercise in session | 90,223 | 89.27% | 88.12% | +1.15 pp |
+| Multiple exercises in session | 55,038 | 89.01% | 91.85% | -2.84 pp |
+| Lexeme unseen in train | 14 | 87.08% | 77.14% | +9.94 pp |
 
-Эти разницы описывают группы. Они не измеряют причинный эффект интервала или количества упражнений. Срез новых лексем слишком мал для надежного вывода. Для новых учащихся по сравнению с уже встречавшимися направление разницы качества менялось между валидацией и тестом. Обе группы при этом содержат учащихся с предыдущими попытками по слову.
+These differences describe observational groups rather than causal effects of review spacing or exercise count. The unseen-lexeme slice (`14` rows) is too small for a reliable adjustment. For learners unseen in training compared with seen learners, the direction of the metric gap flipped between validation and test, and both groups still include learners with prior review history on the word.
 
-![Калибровка и смещение по интервалам на тесте](results/calibration.png)
+![Calibration and interval bias on the test split](results/calibration.png)
 
-На графике калибровки показаны диапазоны с минимум 100 записями. Смещение по интервалам рассчитано по всем записям соответствующих групп.
+The calibration curve plots prediction bins containing at least 100 rows. Interval bias is computed across all rows in each interval bucket.
 
-## Что проверили в модели
+## Candidate formulas tested on validation
 
-| Вариант | Log loss на валидации ↓ | Решение |
-|---|---:|---|
-| Исходная логистическая регрессия | **0,327107** | Коэффициенты используются в проекте |
-| Только число прошлых успехов и ошибок вместо четырех признаков истории | 0,327192 | Проверено |
-| Те же признаки с разными наклонами на разных интервалах | 0,327195 | Проверено |
-| Отдельные кривые для истории до пяти попыток и длиннее | 0,327138 | Проверено |
+| Candidate | Validation log loss (lower is better) | Outcome |
+| --- | ---: | --- |
+| Original logistic regression (`v1`) | **0.327107** | Kept in `model.json` |
+| Compact history counts (`compact`: successes + errors only) | 0.327192 | Evaluated |
+| Interval-segmented slopes (`segments`) | 0.327195 | Evaluated |
+| Separate curves for short (<= 5) vs. longer history (`history_segments`) | 0.327138 | Evaluated |
 
-Варианты обучены на 1 162 072 строках. Для выбора формулы использована хронологическая валидация из 145 264 строк. Для принятой модели log loss на тесте составил **0,328146**, RMSE — **0,274114**. Этот тест уже использовался в проекте. В текущей итерации он служит проверкой заранее зафиксированного выбора, а для независимой проверки потребуется новая выборка. [Правила выбора и результаты](results/selection.json)
+All candidates were trained on `1,162,072` training rows and compared on the chronological validation split (`145,264` rows) with a minimum gain threshold of `0.0001` log loss to replace the baseline. On the held-out test split (`145,261` rows), the retained model achieves **0.328146** log loss and **0.274114** RMSE. Because this test split was previously used in earlier project experiments, it serves here as a verification check on a pre-committed validation selection; an independent estimate would require fresh data. See [`results/selection.json`](results/selection.json).
 
-## Что добавлено в проект
+## Applicability checks (`assess()`)
 
-`WordRecallModel.assess()` принимает те же аргументы, что `predict()`, и возвращает вероятность, статус и список причин.
+`WordRecallModel.assess()` accepts the same inputs as `predict()` and returns a predicted probability (when applicable), a coverage status, and human-readable reasons.
 
-| Статус | Поведение |
-|---|---|
-| `in_range` | Входы прошли проверки покрытия. Возвращается прогноз. |
-| `limited_support` | Возвращается прогноз и причина, например редкий интервал, 1–2 прошлые попытки или незнакомая часть речи. |
-| `outside_training` | Вероятность отсутствует. Причины включают нулевую историю и интервал за пределами обучения. |
+| Status | Behavior |
+| --- | --- |
+| `in_range` | Inputs fall within training coverage bounds; returns the probability estimate. |
+| `limited_support` | Returns the estimate along with warning flags (e.g., rare interval, 1–2 past attempts, uncommon word length, or rare/unknown part of speech). |
+| `outside_training` | Returns `None` for the probability (e.g., zero review history or an interval/history count outside the observed training range). |
 
-Типичный интервал взят между 1-м и 99-м процентилями train. Здесь это от 96 секунд до 218,5 суток. Наблюдавшаяся верхняя граница — примерно 465 суток. Эти границы показывают покрытие отдельных входов. Для редкого сочетания признаков надежность может быть ниже даже со статусом `in_range`. Сведения о том, встречалось ли конкретное слово при обучении, в метод не передаются. Для старой версии параметров без границ метод возвращает `unassessed`.
+Typical interval bounds correspond to the 1st–99th percentiles of the training split: `96` seconds (`0.00111` days) to `218.5` days, with an observed training maximum near `465` days. These bounds are marginal input-coverage heuristics rather than confidence intervals: rare feature combinations can still be less reliable under `in_range`, and word identity is not passed to `assess()`. For legacy parameter files without coverage metadata, `assess()` returns `unassessed`.
 
-`predict()` по-прежнему возвращает число для разбора модели и экспериментов. Код прогноза работает на стандартной библиотеке Python. [Код прогноза](../predict.py) · [Проверки](results/verification.json)
+`predict()` continues to return a plain float for analysis and notebook experiments and runs on the Python standard library alone. See [`../predict.py`](../predict.py) and [`results/verification.json`](results/verification.json).
 
-## Границы переноса на карточки
+## Limits of transfer to Wortzeit flashcards
 
-Данные взяты из короткого окна Duolingo 2013 года. Одна строка содержит результат по лексеме за занятие. Тип упражнения, наличие подсказки и первый ответ в занятии в подготовленных данных недоступны. Срез занятий из одного упражнения помогает увидеть разницу, а применимость к нашим карточкам требует отдельной проверки на их истории. Наблюдательные данные также не показывают, какой интервал улучшит запоминание. [Описание данных](https://github.com/duolingo/halflife-regression) · [Статья Settles и Meeder](https://doi.org/10.18653/v1/P16-1174)
+The underlying dataset comes from a short 2013 Duolingo collection window where each row summarizes a learner's attempts on one lexeme during a session. Exercise type, hint usage, and first-attempt-only outcomes are absent from the prepared columns. The single-exercise slice helps quantify part of this mismatch, while real transfer to personal flashcard decks in Wortzeit requires evaluating logged reviews from the app itself. Observational review logs also cannot directly identify causal optimal intervals. See the [Duolingo HLR repository](https://github.com/duolingo/halflife-regression) and [Settles & Meeder (ACL 2016)](https://doi.org/10.18653/v1/P16-1174).
 
-## Воспроизведение
+## Reproducing the audit
 
-Из корня проекта с Python 3.12 и установленными зависимостями из `evaluation/requirements.txt`:
+From the repository root with Python 3.12+ and the dependencies listed in `evaluation/requirements.txt` (requires the local `hlr-comparison/data/german_events.csv.gz` dataset):
 
-```powershell
+```sh
 python evaluation/audit.py
 python evaluation/improve.py --out .work/audit-rerun
 python evaluation/verify.py
 python evaluation/plot.py
 ```
 
-Скрипт обучения пишет новый результат в указанный каталог. Проверка и график используют зафиксированные материалы в `evaluation/results` и активный файл `model.json`. [Список слабостей и решений](PLAN.md) · [Срезы теста](results/test_slices.csv) · [Калибровка по диапазонам](results/test_calibration.csv)
+`improve.py` writes fresh candidate artifacts to the specified output directory. `verify.py` and `plot.py` validate and chart the committed artifacts in `evaluation/results/` against the active `model.json`.
+
+Related artifacts: [Weaknesses and decisions](PLAN.md) · [Test slice metrics](results/test_slices.csv) · [Calibration bins](results/test_calibration.csv)

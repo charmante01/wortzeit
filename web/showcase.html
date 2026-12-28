@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B57D0">
+  <meta name="description" content="Wortzeit — интерактивная витрина локальной ML-модели забывания, бенчмарков Duolingo и практики немецких артиклей.">
+  <title>Wortzeit — витрина модели забывания</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400..800&family=Source+Serif+4:ital,wght@0,400..700;1,400&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400..800&family=Source+Serif+4:ital,wght@0,400..700;1,400&display=swap"></noscript>
+  <script>try{if(localStorage.getItem("wortzeit:theme")==="dark"){document.documentElement.dataset.theme="dark";var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#0D1017");}}catch(e){}</script>
+  <link rel="stylesheet" href="showcase.css">
+  <script defer src="model-parameters.js"></script>
+  <script defer src="study.js"></script>
+  <script defer src="motion.js"></script>
+  <script defer src="showcase.js"></script>
+</head>
+<body id="top">
+  <header id="showcase-header" class="showcase-header">
+    <div class="header-inner">
+      <a href="#top" id="brand-top-link" class="corner-brand" aria-label="Wortzeit, к началу страницы">
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="brand-clover" viewBox="0 0 36 36" width="36" height="36">
+            <path d="M18 1.5c3.4 0 5.4 2.1 7.6 3.5 2.2 1.4 5.1 1.6 6.8 3.9 1.7 2.3 1.1 5.1 1.9 7.6.8 2.5 2.2 4.8 1.4 7.5-.8 2.7-3.4 4-5.2 5.9-1.8 1.9-2.8 4.6-5.5 5.3-2.7.7-5.1-.8-7-1.6-1.9.8-4.3 2.3-7 1.6-2.7-.7-3.7-3.4-5.5-5.3-1.8-1.9-4.4-3.2-5.2-5.9-.8-2.7.6-5 1.4-7.5.8-2.5.2-5.3 1.9-7.6 1.7-2.3 4.6-2.5 6.8-3.9C12.6 3.6 14.6 1.5 18 1.5Z" fill="currentColor"/>
+            <path d="M9.8 12.6 13.3 23.8 18 14.6 22.7 23.8 26.2 12.6" fill="none" stroke="#FFFFFF" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="brand-word">Wortzeit</span>
+      </a>
+      <nav class="header-links" aria-label="Разделы витрины">
+        <a href="#sec-daf">Артикли</a>
+        <a href="#sec-benchmark">Метрики</a>
+        <a href="#sec-playground">Песочница</a>
+        <a href="#sec-queue">Очередь</a>
+      </nav>
+      <div class="corner-actions">
+        <a href="index.html" class="corner-cta">Открыть тренажёр</a>
+        <button id="showcase-theme-toggle" class="corner-theme" type="button" aria-pressed="false" aria-label="Переключить тёмную тему">
+          <span id="showcase-theme-icon" class="theme-icon" aria-hidden="true">☾</span>
+          <span id="showcase-theme-label" class="theme-label">Ночная</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="showcase-stage" class="showcase-main">
+    <!-- SECTION 0: Responsive Hero + Interactive Live Preview Card -->
+    <section class="showcase-section hero-section" aria-labelledby="cover-title">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1 id="cover-title" class="cover-title">WORTZEIT</h1>
+          <p class="cover-desc">Немецкие карточки с локальной моделью забывания на 1 162 072 сессиях Duolingo и безспойлерной проверкой артиклей прямо в браузере.</p>
+          <div class="hero-actions">
+            <a href="index.html" class="btn-primary">Открыть тренажёр</a>
+            <a href="#sec-playground" class="btn-secondary">Попробовать кривую</a>
+          </div>
+          <dl class="hero-facts">
+            <div><dt>Обучающая выборка</dt><dd>1,16 млн сессий</dd></div>
+            <div><dt>Test log loss (v3)</dt><dd>0.3268 vs 0.3353</dd></div>
+            <div><dt>Поймано ошибок@10</dt><dd>+6.36 п.п. vs due</dd></div>
+          </dl>
+        </div>
+
+        <div class="hero-demo-wrap">
+          <button type="button" id="hero-demo-card" class="demo-card" aria-pressed="false">
+            <span class="demo-card-top">
+              <span class="demo-topic">Дом</span>
+              <span id="demo-gender-chip" class="demo-gender is-die" hidden>die · жен.</span>
+              <span id="demo-side" class="demo-side">Вопрос · RU</span>
+            </span>
+            <span class="demo-card-body">
+              <span id="demo-prompt" class="demo-prompt"></span>
+              <strong id="demo-word" class="demo-word">квартира</strong>
+              <span id="demo-detail" class="demo-detail"></span>
+              <span id="demo-example" class="demo-example" lang="de"></span>
+            </span>
+            <span class="demo-card-foot">
+              <span id="demo-cue" class="demo-cue">Нажми, чтобы перевернуть карточку</span>
+              <span class="demo-prob">p(recall) = 68%</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: DaF Gender without Spoilers -->
+    <section id="sec-daf" class="showcase-section reveal-section" aria-labelledby="b1-title">
+      <div class="container split-grid">
+        <div class="copy-col">
+          <h2 id="b1-title" class="beat-title">Память теряет артикль быстрее перевода</h2>
+          <p class="beat-body">В немецком языке существительное и его род нужно вспоминать как единую пару. Чтобы цвет интерфейса не подсказывал ответ заранее, лицевая сторона карточки в Wortzeit остаётся строго нейтральной.</p>
+          <p class="beat-body">Цветовые маркеры рода и подписи «der · муж.», «die · жен.», «das · ср.» появляются только после переворота карточки или ответа в режиме артиклей.</p>
+          <dl class="daf-legend">
+            <div class="daf-item is-der"><dt>der · муж.</dt><dd lang="de">der Termin</dd></div>
+            <div class="daf-item is-die"><dt>die · жен.</dt><dd lang="de">die Brücke</dd></div>
+            <div class="daf-item is-das"><dt>das · ср.</dt><dd lang="de">das Ereignis</dd></div>
+          </dl>
+        </div>
+
+        <div class="visual-col daf-stack" aria-label="Пример карточек до и после раскрытия рода">
+          <article class="mini-card is-front">
+            <span class="mini-card-meta">Лицевая сторона до ответа</span>
+            <strong class="mini-card-term" lang="de">___ Termin</strong>
+            <span class="mini-card-note">Нейтральный цвет без подсказки рода</span>
+          </article>
+          <div class="daf-pair">
+            <article class="mini-card is-die">
+              <span class="mini-card-meta">die · жен.</span>
+              <strong class="mini-card-term" lang="de">die Brücke</strong>
+              <span class="mini-card-note">мост</span>
+            </article>
+            <article class="mini-card is-das">
+              <span class="mini-card-meta">das · ср.</span>
+              <strong class="mini-card-term" lang="de">das Ereignis</strong>
+              <span class="mini-card-note">событие</span>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: In-Browser Logistic Model & Benchmark -->
+    <section id="sec-benchmark" class="showcase-section reveal-section" aria-labelledby="b2-title">
+      <div class="container split-grid">
+        <div class="copy-col">
+          <h2 id="b2-title" class="beat-title">Компактная v3-модель в браузере вместо бэкенда</h2>
+          <p class="beat-body">Кусочно-монотонная модель v3 (116 весов, 9,7 КБ) обучена на 1 162 072 сессиях немецкого курса Duolingo, отобрана на 145 264 валидационных и проверена на 145 261 тестовой сессии без сервера.</p>
+          <p class="beat-body">На коротких интервалах менее 1 минуты перекалибровка снижена с +14.05 п.п. (v1) до +0.73 п.п., а на дневном лимите top-10 модель ловит на +6.36 п.п. больше забытых слов, чем сортировка по дате.</p>
+        </div>
+
+        <div class="benchmark-visual" aria-label="Сравнение log loss на 145 261 тестовых сессиях">
+          <h3 class="sub-title">Log loss на тесте (145 261 строка, меньше = лучше)</h3>
+          <div class="rv-bars">
+            <div class="rv-row is-focal">
+              <div class="rv-label-line">
+                <span class="rv-name">Wortzeit v3 Compact PWL (9,7 КБ)</span>
+                <span class="rv-value">0.3268</span>
+              </div>
+              <div class="rv-track"><div class="rv-fill" style="width: 54.9%"></div></div>
+              <p class="rv-detail">RMSE 0.2736, смещение &lt; 1 мин +0.73 п.п., AUROC 0.6184</p>
+            </div>
+            <div class="rv-row">
+              <div class="rv-label-line">
+                <span class="rv-name">Логистическая модель v1 (ранее)</span>
+                <span class="rv-value">0.3281</span>
+              </div>
+              <div class="rv-track"><div class="rv-fill" style="width: 55.1%"></div></div>
+              <p class="rv-detail">RMSE 0.2741, смещение &lt; 1 мин +14.05 п.п.</p>
+            </div>
+            <div class="rv-row">
+              <div class="rv-label-line">
+                <span class="rv-name">Среднее обучающей выборки</span>
+                <span class="rv-value">0.3353</span>
+              </div>
+              <div class="rv-track"><div class="rv-fill" style="width: 56.3%"></div></div>
+              <p class="rv-detail">RMSE 0.2767, AUROC 0.5000</p>
+            </div>
+            <div class="rv-row">
+              <div class="rv-label-line">
+                <span class="rv-name">HLR original (Settles &amp; Meeder)</span>
+                <span class="rv-value">0.5951</span>
+              </div>
+              <div class="rv-track"><div class="rv-fill" style="width: 100%"></div></div>
+              <p class="rv-detail">RMSE 0.2987, 221 КБ (Platt-калиброванный: 0.3335)</p>
+            </div>
+          </div>
+          <p class="rv-caption">Источник: evaluation/RESEARCH_REPORT.md и evaluation/results/model_benchmark_test.csv.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: Live Interactive Study.explain() Playground -->
+    <section id="sec-playground" class="showcase-section reveal-section" aria-labelledby="b3-title">
+      <div class="container">
+        <div class="playground-shell">
+          <div class="playground-head">
+            <h2 id="b3-title" class="beat-title">Интерактивная кривая вспоминания</h2>
+            <p class="beat-body-compact">Настраивай историю карточки и наблюдай живой пересчёт Study.explain() в браузере по реальным весам модели.</p>
+          </div>
+
+          <div class="playground-presets">
+            <span id="preset-group-label" class="control-label">Сценарий</span>
+            <div id="preset-tabs" class="segmented-control" role="radiogroup" aria-labelledby="preset-group-label">
+              <label class="seg-option">
+                <input type="radio" name="pg-preset" value="fresh">
+                <span>Новая (0)</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="pg-preset" value="fragile" checked>
+                <span>Хрупкая (2/4)</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="pg-preset" value="steady">
+                <span>Уверенная (10/11)</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="pg-preset" value="rare">
+                <span>Редкая ord (2/2)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="playground-grid">
+            <div class="pg-controls" aria-labelledby="pg-controls-title">
+              <h3 id="pg-controls-title" class="sub-title">Параметры карточки</h3>
+
+              <div class="pg-field">
+                <div class="pg-field-top">
+                  <label for="pg-seen">Повторений (seen)</label>
+                  <output id="pg-seen-val" for="pg-seen" class="pg-num">4</output>
+                </div>
+                <input id="pg-seen" type="range" min="0" max="50" step="1" value="4">
+              </div>
+
+              <div class="pg-field">
+                <div class="pg-field-top">
+                  <label for="pg-correct">Верных ответов (correct)</label>
+                  <output id="pg-correct-val" for="pg-correct" class="pg-num">2</output>
+                </div>
+                <input id="pg-correct" type="range" min="0" max="4" step="1" value="2">
+              </div>
+
+              <div class="pg-field">
+                <div class="pg-field-top">
+                  <label for="pg-delta">Интервал с повторения (deltaDays)</label>
+                  <output id="pg-delta-val" for="pg-delta" class="pg-num">7 дн.</output>
+                </div>
+                <input id="pg-delta" type="range" min="0" max="1000" step="1" value="864">
+              </div>
+
+              <div class="pg-row-pair">
+                <div class="pg-field">
+                  <div class="pg-field-top">
+                    <label for="pg-length">Длина слова</label>
+                    <output id="pg-length-val" for="pg-length" class="pg-num">11</output>
+                  </div>
+                  <input id="pg-length" type="range" min="2" max="15" step="1" value="11">
+                </div>
+
+                <div class="pg-field">
+                  <label for="pg-pos">Часть речи (pos)</label>
+                  <select id="pg-pos">
+                    <option value="n" selected>Существительное (n)</option>
+                    <option value="vblex">Глагол (vblex)</option>
+                    <option value="adj">Прилагательное (adj)</option>
+                    <option value="adv">Наречие (adv)</option>
+                    <option value="ord">Порядковое числ. (ord)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="pg-output" aria-labelledby="pg-output-title">
+              <div class="pg-output-header">
+                <div>
+                  <h3 id="pg-output-title" class="sub-title">Прогноз Study.explain()</h3>
+                  <p id="pg-status-text" class="pg-status-text">Модель активна (in_range)</p>
+                </div>
+                <div class="pg-prob-block">
+                  <span class="pg-prob-label">p(recall)</span>
+                  <strong id="pg-prob-value" class="pg-prob-big">78%</strong>
+                </div>
+              </div>
+
+              <p id="pg-flags-line" class="pg-flags-line" hidden></p>
+
+              <svg id="pg-curve-svg" class="pg-curve-svg" viewBox="0 0 420 190" role="img" aria-labelledby="pg-curve-title pg-curve-desc">
+                <title id="pg-curve-title">Кривая вероятности вспоминания</title>
+                <desc id="pg-curve-desc">Прогноз p(recall) в логарифмической шкале времени от 1 минуты до 30 дней.</desc>
+              </svg>
+
+              <div class="pg-contrib-wrap">
+                <div class="pg-contrib-head">
+                  <span class="pg-contrib-label">Вклад признаков в log-odds</span>
+                  <span id="pg-logit-readout" class="pg-logit-readout"></span>
+                </div>
+                <div id="pg-contributions" class="pg-contributions"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: Fair 1:1 Queue Interleaving -->
+    <section id="sec-queue" class="showcase-section reveal-section" aria-labelledby="b4-title">
+      <div class="container split-grid">
+        <div class="copy-col">
+          <h2 id="b4-title" class="beat-title">Честное чередование очереди и защита от подсказок</h2>
+          <p class="beat-body">Когда у слова достаточно истории, его порядок определяет модель по наименьшему p(recall). Карточки с нехваткой данных не вытесняются в конец очереди, а чередуются с ML-списком в пропорции 1:1 по дате повторения.</p>
+          <p class="beat-body">На лицевой стороне всегда остаётся монохромный шрифт без цветовых намёков на род, чтобы тренировалось именно вспоминание, а не угадывание оттенка.</p>
+        </div>
+
+        <ol class="queue-visual" aria-label="Пример чередования очереди 1 к 1">
+          <li class="queue-slot is-ml">
+            <span class="slot-badge">Слот 1 · ML</span>
+            <strong lang="de">die Entscheidung</strong>
+            <span class="slot-meta">p = 68%</span>
+          </li>
+          <li class="queue-slot is-date">
+            <span class="slot-badge">Слот 2 · Дата</span>
+            <strong lang="de">der Auftrag</strong>
+            <span class="slot-meta">1-е повторение</span>
+          </li>
+          <li class="queue-slot is-ml">
+            <span class="slot-badge">Слот 3 · ML</span>
+            <strong lang="de">vergleichen</strong>
+            <span class="slot-meta">p = 73%</span>
+          </li>
+          <li class="queue-slot is-date">
+            <span class="slot-badge">Слот 4 · Дата</span>
+            <strong lang="de">das Ergebnis</strong>
+            <span class="slot-meta">редкий тег</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- SECTION 5: Offline-First Finale -->
+    <section class="showcase-section finale-section reveal-section" aria-labelledby="b5-title">
+      <div class="container">
+        <div class="finale-card">
+          <img class="finale-art" src="assets/session-complete.webp" width="96" height="96" alt="" loading="lazy" decoding="async">
+          <h2 id="b5-title" class="beat-title">Офлайн-работа и полный контроль над данными</h2>
+          <p class="beat-body">Сервис-воркер кэширует колоды, модель и озвучку Thorsten на устройстве. Вся история хранится локально в браузере, без аккаунтов и cookies, с экспортом в JSON и импортом CSV.</p>
+          <div class="finale-actions">
+            <a href="index.html" class="btn-primary">Открыть тренажёр</a>
+            <button id="open-model-spec" type="button" class="btn-secondary">О модели и данных</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="model-spec-dialog" class="spec-dialog" aria-labelledby="spec-dialog-title">
+    <div class="spec-dialog-inner">
+      <div class="spec-dialog-head">
+        <h2 id="spec-dialog-title">Спецификация модели и данных</h2>
+        <button id="close-model-spec" class="spec-close" type="button" aria-label="Закрыть спецификацию">×</button>
+      </div>
+
+      <div class="spec-dialog-body">
+        <section class="spec-section" aria-labelledby="spec-arch-title">
+          <h3 id="spec-arch-title" class="sub-title">Архитектура модели (model.json, pwl_interactions_v3)</h3>
+          <p class="spec-text">Модель: компактная кусочно-линейная логистическая регрессия (116 скалярных параметров, 9,7 КБ в браузере) со строгой монотонностью затухания для интервалов >= 3 мин, взаимодействиями истории и частей речи, обрезкой вероятности 1e-6.</p>
+        </section>
+
+        <section class="spec-section" aria-labelledby="spec-splits-title">
+          <h3 id="spec-splits-title" class="sub-title">Хронологическое разбиение Duolingo (немецкий язык)</h3>
+          <p class="spec-text">Обучение: 1 162 072 сессии. Валидация: 145 264 сессии. Тест: 145 261 сессия (проверено по SHA-256).</p>
+        </section>
+
+        <section class="spec-section" aria-labelledby="spec-table-title">
+          <h3 id="spec-table-title" class="sub-title">Метрики на тестовой выборке (145 261 строка)</h3>
+          <div class="spec-table-wrap">
+            <table class="spec-table">
+              <thead>
+                <tr>
+                  <th>Модель</th>
+                  <th>Log loss</th>
+                  <th>RMSE</th>
+                  <th>&lt; 1 мин bias</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>v3 Compact PWL (active)</td>
+                  <td>0.3268</td>
+                  <td>0.2736</td>
+                  <td>+0.73 п.п.</td>
+                </tr>
+                <tr>
+                  <td>Logistic v1 (previous)</td>
+                  <td>0.3281</td>
+                  <td>0.2741</td>
+                  <td>+14.05 п.п.</td>
+                </tr>
+                <tr>
+                  <td>Train mean</td>
+                  <td>0.3353</td>
+                  <td>0.2767</td>
+                  <td>+12.70 п.п.</td>
+                </tr>
+                <tr>
+                  <td>HLR original</td>
+                  <td>0.5951</td>
+                  <td>0.2987</td>
+                  <td>+23.48 п.п.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="spec-section" aria-labelledby="spec-bounds-title">
+          <h3 id="spec-bounds-title" class="sub-title">Границы применимости и офлайн-очередь</h3>
+          <p class="spec-text">Типичный интервал (1-99-й процентили обучения): от 96 с (0.00111 дн.) до 218.5 дн.; наблюдаемый диапазон: до 464.9 дн. и до 2 201 повторения (типично до 101). Длина слова: 2-13 символов, минимум строк на часть речи: 100.</p>
+          <p class="spec-text">В офлайн-оценке дневных очередей (top-10 лимит, 2 218 пользовательских дней с ошибками) модель v3 ловит 31.55% забытых слов против 25.19% у сортировки по прошедшему времени (+6.36 п.п.).</p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
