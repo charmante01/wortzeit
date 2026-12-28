@@ -335,17 +335,17 @@
               <article class="story-step">
                 <span class="story-metric">1,16 млн</span>
                 <p class="story-step-title">Обучение на хронологических сессиях</p>
-                <p class="story-step-desc">Логистическая регрессия обучена на 1 162 072 немецких сессиях Duolingo (<code>log loss 0.328</code> на отложенном тесте против <code>0.335</code> у базового среднего).</p>
+                <p class="story-step-desc">Компактная кусочно-монотонная модель <code>v3</code> обучена на 1 162 072 немецких сессиях Duolingo (<code>log loss 0.3268</code> на тесте, смещение <code>&lt; 1 мин</code> снижено до <code>+0.73 п.п.</code>).</p>
               </article>
               <article class="story-step">
-                <span class="story-metric">30 весов</span>
+                <span class="story-metric">116 весов</span>
                 <p class="story-step-title">Проверка границ применимости</p>
-                <p class="story-step-desc">6 числовых признаков и 24 тега частей речи. Перед прогнозом модель проверяет историю и интервал (96 с – 218 дн.), честно отсекая холодный старт (<code>outside_training</code>).</p>
+                <p class="story-step-desc">Вся модель весит 9,7 КБ в браузере. Перед прогнозом проверяются история и интервал (96 с – 218 дн.), честно отсекая холодный старт (<code>outside_training</code>).</p>
               </article>
               <article class="story-step">
-                <span class="story-metric">1 : 1</span>
-                <p class="story-step-title">Смешанная очередь на устройстве</p>
-                <p class="story-step-desc">Карточки <code>in_range</code> сортируются по минимальному <code>p(recall)</code> и чередуются с обычным расписанием, а вклад признаков и кривая забывания доступны прямо во время занятия.</p>
+                <span class="story-metric">+6,4 п.п.</span>
+                <p class="story-step-title">Очередь с чередованием 1 : 1</p>
+                <p class="story-step-desc">На дневном лимите top-10 модель ловит на 6,36 п.п. больше забытых слов, чем сортировка по времени, и чередует <code>in_range</code> карточки с обычным расписанием.</p>
               </article>
             </div>
           </div>

@@ -18,14 +18,20 @@ HISTORY_LIMITS = [0, 2, 5, 20, np.inf]
 HISTORY_LABELS = ["1–2", "3–5", "6–20", "21+"]
 
 
+from features import resolve_data_path, verify_dataset_sha256
+
+
 def save_json(path, values):
     path.write_text(json.dumps(values, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def read_events():
+def read_events(data_path=None, verify_file_hash=True):
+    path = resolve_data_path(data_path)
+    if verify_file_hash:
+        verify_dataset_sha256(path)
     columns = ["source_row", "timestamp", "split", "delta", "history_seen", "history_correct",
                "lexeme_string", "lexeme_id", "user_id", "session_seen", "p_recall"]
-    data = pd.read_csv(DATA / "german_events.csv.gz", usecols=columns)
+    data = pd.read_csv(path, usecols=columns)
     data["word_length"] = data.lexeme_string.str.split("/", n=1).str[0].str.len()
     data["part_of_speech"] = data.lexeme_string.str.extract(r"<([^<>]+)>", expand=False).fillna("UNKNOWN")
     splits = json.loads((DATA / "expected_splits.json").read_text(encoding="utf-8"))

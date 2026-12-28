@@ -1,6 +1,8 @@
-# Logistic Regression Audit
+# Logistic Regression Audit & Model History
 
-The active model in Wortzeit remains fractional logistic regression with the original validation-selected coefficients (`model.json`, schema version `2`). Three alternative specifications were evaluated strictly on the chronological validation split, and slice diagnostics plus input-coverage checks were added alongside the predictor.
+> **Update (`v3`):** Following offline queue/ranking evaluation, `< 1 min` short-interval calibration diagnostics, and benchmark comparisons against `LightGBM`, `HistGradientBoosting`, and Platt-calibrated `HLR`, a compact piecewise-linear logistic model (`pwl_interactions_v3`, `116` scalar parameters, `9.7 KB` in `web/model-parameters.js`) was selected strictly on `validation` and deployed in `model.json`. On the held-out test split, it reduced log loss from `0.328146` to **`0.326785`** and cut `< 1 min` calibration bias from `+14.05 pp` to **`+0.73 pp`** without regression on longer intervals. See the full report and figures in **[RESEARCH_REPORT.md](RESEARCH_REPORT.md)**.
+
+The sections below document the earlier baseline (`v1`/`v2`) audit and the `assess()` coverage-check design.
 
 ## Test-set slice diagnostics
 

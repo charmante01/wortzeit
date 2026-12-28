@@ -74,7 +74,9 @@ const Study = (() => {
   function pwlSegments(value, edges) {
     const out = [];
     for (let i = 0; i < edges.length - 1; i++) {
-      out.push(Math.min(Math.max(value - edges[i], 0), edges[i + 1] - edges[i]));
+      const start = edges[i];
+      const stop = edges[i + 1];
+      out.push(Math.min(Math.max(value - start, 0), stop - start));
     }
     return out;
   }
@@ -96,7 +98,9 @@ const Study = (() => {
       throw new Error("Unsupported model feature_recipe: " + recipe);
     }
     const tKnots = model.elapsed_time_knots_seconds.map(k => Math.log1p(k));
-    const tEdges = model.time_start_at_first_knot === false ? [0, ...tKnots, Infinity] : [...tKnots, Infinity];
+    const tEdges = model.time_start_at_first_knot === false
+      ? [0, ...tKnots, Infinity]
+      : [...tKnots, Infinity];
     const tSeg = pwlSegments(logTime, tEdges);
     const errSm = 1 - accSm;
     const accRaw = seen > 0 ? correct / seen : 0;

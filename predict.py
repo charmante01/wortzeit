@@ -35,7 +35,9 @@ class WordRecallModel:
             raise ValueError("Проверь интервал, историю ответов и длину слова.")
 
         p = self.parameters
-        numeric = self._numeric_features(delta_days, history_seen, history_correct, word_length)
+        numeric = self._numeric_features(
+            delta_days, history_seen, history_correct, word_length, part_of_speech
+        )
 
         # 2. Приводим числовые признаки к шкале обучающей выборки.
         # Среднее и стандартное отклонение уже сохранены после обучения.
@@ -68,17 +70,61 @@ class WordRecallModel:
         eps = p["prediction_clip"]
         return min(max(probability, eps), 1 - eps)
 
-    def _numeric_features(self, delta_days, seen, correct, length):
+    @staticmethod
+    def _pwl_segments(value, edges):
+        return [min(max(value - start, 0.0), stop - start) for start, stop in zip(edges, edges[1:])]
+
+    def _numeric_features(self, delta_days, seen, correct, length, part_of_speech=""):
         """Apply the feature recipe saved with the model."""
         seconds = delta_days * 86400
         log_time = (math.log1p(seconds) if math.isfinite(seconds)
                     else math.log(delta_days) + math.log(86400))
+        wrong = seen - correct
         log_correct = math.log1p(correct)
-        log_wrong = math.log1p(seen - correct)
+        log_wrong = math.log1p(wrong)
+        log_seen = math.log1p(seen)
+        acc_sm = (correct + 1) / (seen + 2)
         recipe = self.parameters.get("feature_recipe", "original")
         if recipe == "original":
-            return [log_time, log_correct, log_wrong, (correct + 1) / (seen + 2),
-                    math.log1p(seen), length]
+            return [log_time, log_correct, log_wrong, acc_sm, log_seen, length]
+
+        if recipe in ("pwl_interactions_v3", "mono_interactions_v3"):
+            p = self.parameters
+            t_knots = [math.log1p(k) for k in p["elapsed_time_knots_seconds"]]
+            t_edges = (
+                [*t_knots, math.inf]
+                if p.get("time_start_at_first_knot", True)
+                else [0.0, *t_knots, math.inf]
+            )
+            t_seg = self._pwl_segments(log_time, t_edges)
+            err_sm = 1.0 - acc_sm
+            acc_raw = correct / seen if seen > 0 else 0.0
+            zero_w = 1.0 if wrong == 0 else 0.0
+            seen_s = self._pwl_segments(log_seen, [0.0, *[math.log1p(k) for k in p["history_seen_knots"]], math.inf])
+            wrong_s = self._pwl_segments(log_wrong, [0.0, *[math.log1p(k) for k in p["history_wrong_knots"]], math.inf])
+            wl_s = self._pwl_segments(float(length), [0.0, *p["word_length_knots"], math.inf])
+            mp = [1.0 if part_of_speech == tag else 0.0 for tag in p["major_pos_vocabulary"]]
+            short_wl = 1.0 if length <= 3 else 0.0
+            long_wl = 1.0 if length >= 7 else 0.0
+            return [
+                *(s * acc_sm for s in t_seg),
+                *(s * err_sm for s in t_seg),
+                log_correct,
+                acc_raw,
+                acc_sm,
+                zero_w,
+                log_wrong * log_wrong,
+                log_seen * acc_sm,
+                log_wrong * acc_sm,
+                *seen_s,
+                *wrong_s,
+                *wl_s,
+                *(m * length for m in mp),
+                *(m * short_wl for m in mp),
+                *(m * long_wl for m in mp),
+                *(m * acc_sm for m in mp),
+                *(m * log_seen for m in mp),
+            ]
 
         compact_history = [log_correct, log_wrong, length]
         if recipe == "compact":
@@ -87,8 +133,7 @@ class WordRecallModel:
             raise ValueError(f"Неизвестная схема признаков {recipe!r}.")
 
         edges = [0, *map(math.log1p, self.parameters["elapsed_time_knots_seconds"]), math.inf]
-        segments = [min(max(log_time - start, 0), stop - start)
-                    for start, stop in zip(edges, edges[1:])]
+        segments = self._pwl_segments(log_time, edges)
         if recipe == "segments":
             return [*segments, *compact_history]
         early = seen <= 5

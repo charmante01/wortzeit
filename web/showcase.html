@@ -61,8 +61,8 @@
           </div>
           <dl class="hero-facts">
             <div><dt>Обучающая выборка</dt><dd>1,16 млн сессий</dd></div>
-            <div><dt>Test log loss</dt><dd>0.328 vs 0.335</dd></div>
-            <div><dt>Хранение данных</dt><dd>100% локально</dd></div>
+            <div><dt>Test log loss (v3)</dt><dd>0.3268 vs 0.3353</dd></div>
+            <div><dt>Поймано ошибок@10</dt><dd>+6.36 п.п. vs due</dd></div>
           </dl>
         </div>
 
@@ -128,9 +128,9 @@
     <section id="sec-benchmark" class="showcase-section reveal-section" aria-labelledby="b2-title">
       <div class="container split-grid">
         <div class="copy-col">
-          <h2 id="b2-title" class="beat-title">Локальная логистическая регрессия вместо бэкенда</h2>
-          <p class="beat-body">Модель обучена на 1 162 072 сессиях немецкого курса Duolingo, проверена на 145 264 валидационных и 145 261 тестовой сессии, и целиком помещается в одном браузерном файле без сервера.</p>
-          <p class="beat-body">На коротких интервалах менее 1 минуты (419 строк теста) модель завышает прогноз: 90.57% против 76.51% факта (+14.05 п.п.), поэтому границы применимости проверяются и показываются явно.</p>
+          <h2 id="b2-title" class="beat-title">Компактная v3-модель в браузере вместо бэкенда</h2>
+          <p class="beat-body">Кусочно-монотонная модель v3 (116 весов, 9,7 КБ) обучена на 1 162 072 сессиях немецкого курса Duolingo, отобрана на 145 264 валидационных и проверена на 145 261 тестовой сессии без сервера.</p>
+          <p class="beat-body">На коротких интервалах менее 1 минуты перекалибровка снижена с +14.05 п.п. (v1) до +0.73 п.п., а на дневном лимите top-10 модель ловит на +6.36 п.п. больше забытых слов, чем сортировка по дате.</p>
         </div>
 
         <div class="benchmark-visual" aria-label="Сравнение log loss на 145 261 тестовых сессиях">
@@ -138,30 +138,38 @@
           <div class="rv-bars">
             <div class="rv-row is-focal">
               <div class="rv-label-line">
-                <span class="rv-name">Логистическая модель (frozen)</span>
-                <span class="rv-value">0.328</span>
+                <span class="rv-name">Wortzeit v3 Compact PWL (9,7 КБ)</span>
+                <span class="rv-value">0.3268</span>
+              </div>
+              <div class="rv-track"><div class="rv-fill" style="width: 54.9%"></div></div>
+              <p class="rv-detail">RMSE 0.2736, смещение &lt; 1 мин +0.73 п.п., AUROC 0.6184</p>
+            </div>
+            <div class="rv-row">
+              <div class="rv-label-line">
+                <span class="rv-name">Логистическая модель v1 (ранее)</span>
+                <span class="rv-value">0.3281</span>
               </div>
               <div class="rv-track"><div class="rv-fill" style="width: 55.1%"></div></div>
-              <p class="rv-detail">MAE 0.175, RMSE 0.274, смещение -0.36 п.п.</p>
+              <p class="rv-detail">RMSE 0.2741, смещение &lt; 1 мин +14.05 п.п.</p>
             </div>
             <div class="rv-row">
               <div class="rv-label-line">
                 <span class="rv-name">Среднее обучающей выборки</span>
-                <span class="rv-value">0.335</span>
+                <span class="rv-value">0.3353</span>
               </div>
               <div class="rv-track"><div class="rv-fill" style="width: 56.3%"></div></div>
-              <p class="rv-detail">MAE 0.179, RMSE 0.277</p>
+              <p class="rv-detail">RMSE 0.2767, AUROC 0.5000</p>
             </div>
             <div class="rv-row">
               <div class="rv-label-line">
                 <span class="rv-name">HLR original (Settles &amp; Meeder)</span>
-                <span class="rv-value">0.595</span>
+                <span class="rv-value">0.5951</span>
               </div>
               <div class="rv-track"><div class="rv-fill" style="width: 100%"></div></div>
-              <p class="rv-detail">MAE 0.132, RMSE 0.299</p>
+              <p class="rv-detail">RMSE 0.2987, 221 КБ (Platt-калиброванный: 0.3335)</p>
             </div>
           </div>
-          <p class="rv-caption">Источник: hlr-comparison/results/test_metrics.csv и evaluation/README.md.</p>
+          <p class="rv-caption">Источник: evaluation/RESEARCH_REPORT.md и evaluation/results/model_benchmark_test.csv.</p>
         </div>
       </div>
     </section>
@@ -338,13 +346,13 @@
 
       <div class="spec-dialog-body">
         <section class="spec-section" aria-labelledby="spec-arch-title">
-          <h3 id="spec-arch-title" class="sub-title">Архитектура модели (model.json)</h3>
-          <p class="spec-text">Модель: логистическая регрессия с 30 параметрами (6 стандартизованных числовых признаков и 24 бинарных индикатора части речи). Свободный член (intercept): 2.132310, обрезка вероятности: 1e-6.</p>
+          <h3 id="spec-arch-title" class="sub-title">Архитектура модели (model.json, pwl_interactions_v3)</h3>
+          <p class="spec-text">Модель: компактная кусочно-линейная логистическая регрессия (116 скалярных параметров, 9,7 КБ в браузере) со строгой монотонностью затухания для интервалов >= 3 мин, взаимодействиями истории и частей речи, обрезкой вероятности 1e-6.</p>
         </section>
 
         <section class="spec-section" aria-labelledby="spec-splits-title">
           <h3 id="spec-splits-title" class="sub-title">Хронологическое разбиение Duolingo (немецкий язык)</h3>
-          <p class="spec-text">Обучение: 1 162 072 сессии. Валидация: 145 264 сессии. Тест: 145 261 сессия.</p>
+          <p class="spec-text">Обучение: 1 162 072 сессии. Валидация: 145 264 сессии. Тест: 145 261 сессия (проверено по SHA-256).</p>
         </section>
 
         <section class="spec-section" aria-labelledby="spec-table-title">
@@ -355,28 +363,34 @@
                 <tr>
                   <th>Модель</th>
                   <th>Log loss</th>
-                  <th>MAE</th>
                   <th>RMSE</th>
+                  <th>&lt; 1 мин bias</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>Logistic (frozen)</td>
-                  <td>0.328146</td>
-                  <td>0.174767</td>
-                  <td>0.274114</td>
+                  <td>v3 Compact PWL (active)</td>
+                  <td>0.3268</td>
+                  <td>0.2736</td>
+                  <td>+0.73 п.п.</td>
+                </tr>
+                <tr>
+                  <td>Logistic v1 (previous)</td>
+                  <td>0.3281</td>
+                  <td>0.2741</td>
+                  <td>+14.05 п.п.</td>
                 </tr>
                 <tr>
                   <td>Train mean</td>
-                  <td>0.335275</td>
-                  <td>0.178808</td>
-                  <td>0.276729</td>
+                  <td>0.3353</td>
+                  <td>0.2767</td>
+                  <td>+12.70 п.п.</td>
                 </tr>
                 <tr>
                   <td>HLR original</td>
-                  <td>0.595091</td>
-                  <td>0.132106</td>
-                  <td>0.298738</td>
+                  <td>0.5951</td>
+                  <td>0.2987</td>
+                  <td>+23.48 п.п.</td>
                 </tr>
               </tbody>
             </table>
@@ -384,9 +398,9 @@
         </section>
 
         <section class="spec-section" aria-labelledby="spec-bounds-title">
-          <h3 id="spec-bounds-title" class="sub-title">Границы применимости и ограничения</h3>
+          <h3 id="spec-bounds-title" class="sub-title">Границы применимости и офлайн-очередь</h3>
           <p class="spec-text">Типичный интервал (1-99-й процентили обучения): от 96 с (0.00111 дн.) до 218.5 дн.; наблюдаемый диапазон: до 464.9 дн. и до 2 201 повторения (типично до 101). Длина слова: 2-13 символов, минимум строк на часть речи: 100.</p>
-          <p class="spec-text">Предупреждение по срезу: для интервалов короче 1 минуты (419 строк теста) средний прогноз составляет 90.57% при наблюдаемой доле 76.51% (+14.05 п.п.).</p>
+          <p class="spec-text">В офлайн-оценке дневных очередей (top-10 лимит, 2 218 пользовательских дней с ошибками) модель v3 ловит 31.55% забытых слов против 25.19% у сортировки по прошедшему времени (+6.36 п.п.).</p>
         </section>
       </div>
     </div>

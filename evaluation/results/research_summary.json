@@ -1,0 +1,77 @@
+{
+  "dataset_verification": {
+    "archive": {
+      "filename": "german_events.csv.gz",
+      "bytes": 45448576,
+      "sha256": "5feccf804398e6881fed97d7138a01494aa0733b2f7187add306781285cff5cf",
+      "verified": true
+    },
+    "splits": {
+      "train": {
+        "rows": 1162072,
+        "source_row_sha256": "86b6135bba7d1a8d19a28b2c483769f329087306151aa39c16931e4ea4a50879",
+        "verified": true
+      },
+      "validation": {
+        "rows": 145264,
+        "source_row_sha256": "ab08253adb85ce65ae22ace76a0f35c6452ecbe76b29f00fd636a688f1781fb6",
+        "verified": true
+      },
+      "test": {
+        "rows": 145261,
+        "source_row_sha256": "0a1af96c9deeb261ee964e6ef6c8d0ab245f45751a86e56e399ace6e5a152455",
+        "verified": true
+      }
+    }
+  },
+  "selected_model": "pwl_interactions_v3",
+  "model_version": "3",
+  "selected_n_params": 116,
+  "selected_size_bytes": 13335,
+  "test_previously_used_in_project": true,
+  "validation_v1_vs_selected": {
+    "v1_log_loss": 0.32710706295463676,
+    "selected_log_loss": 0.32569484307035657,
+    "delta_log_loss_bootstrap": {
+      "replicates": 2000,
+      "learners": 3121,
+      "mean": -0.0014122198842802052,
+      "percentile_95": [
+        -0.0019223975593275484,
+        -0.0009247861531269668
+      ]
+    },
+    "delta_lt1m_log_loss_bootstrap": {
+      "replicates": 2000,
+      "learners": 98,
+      "mean": -0.0851884718946748,
+      "percentile_95": [
+        -0.1811527194824853,
+        -0.022072659511004487
+      ]
+    }
+  },
+  "test_v1_vs_selected": {
+    "v1_log_loss": 0.32814635239805523,
+    "selected_log_loss": 0.3267851085918398,
+    "delta_log_loss_bootstrap": {
+      "replicates": 2000,
+      "learners": 3327,
+      "mean": -0.001361243806215496,
+      "percentile_95": [
+        -0.001828741599431336,
+        -0.0008989397285551729
+      ]
+    },
+    "delta_lt1m_log_loss_bootstrap": {
+      "replicates": 2000,
+      "learners": 105,
+      "mean": -0.12265884333739592,
+      "percentile_95": [
+        -0.22022663697365957,
+        -0.04390456423483135
+      ]
+    }
+  },
+  "elapsed_seconds": 3008.9
+}
