@@ -5,3 +5,4 @@ __pycache__/
 .pip-cache/
 .jupyter-runtime/
 .work/
+.netlify/
