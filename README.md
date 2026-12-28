@@ -6,16 +6,16 @@ Wortzeit is a German vocabulary trainer for Russian speakers powered by an in-br
 
 ## Screenshots
 
-![Wortzeit desktop light editorial study view with DaF gender reveal, pronunciation controls, and expanded PAIR/SHAP/LineUp ML Inspector](docs/screenshots/desktop.png)
+![Wortzeit desktop light Google Material 3 Expressive study view with DaF gender reveal, interactive forgetting-curve scrubber, and Gemini Iris ML Studio](docs/screenshots/desktop.png)
 
-![Wortzeit desktop APCA-verified dark reading theme with live ML Inspector and log-time forgetting curve](docs/screenshots/desktop-dark.png)
+![Wortzeit desktop Gemini Midnight dark theme with live ML Inspector and interactive forgetting-curve scrubber](docs/screenshots/desktop-dark.png)
 
 <img src="docs/screenshots/mobile.png" alt="Wortzeit mobile study view with neutral-front German article practice mode (der / die / das)" width="320">
 
 ## Key features
 
-- **Interactive ML Inspector ("Why this card?"):** Expandable panel (`I` shortcut) on the study screen running the real coefficients from `web/model-parameters.js` and `web/study.js` to display `p(recall)`, coverage applicability (`in_range` / `limited_support` / `outside_training`), SHAP-style bookend additive log-odds contributions, a true log-time (`1m` to `30d`) SVG forgetting curve with target retention zone, and a LineUp-style **ML priority vs. due-date order** queue preview.
-- **Bauhaus editorial UX & Light/Dark themes:** Architectural porcelain light theme (`#F4F5F7` + Prussian cobalt `#16336B`) and APCA-verified *Berlin Midnight* dark theme paired with `Manrope` + `Source Serif 4`, asymmetric 2-column Study + ML Studio desktop layout, 160 built-in cards (40 starter + 120 A1/A2/B1), RU -> DE and DE -> RU directions, DaF German gender highlighting (`der` / `die` / `das`, strictly hidden on unrevealed fronts to prevent spoilers), optional article practice drill, quick `ä ö ü ß` character buttons, keyboard shortcuts (`Space`, `1`/`2`, `R`, `I`, `Ctrl+Z`), custom collections, **bulk CSV/TSV word import**, and backward-compatible JSON backup.
+- **Interactive ML Studio ("Why this card?") & Standalone Showcase:** Expandable panel (`I` shortcut) on the study screen running the real coefficients from `web/model-parameters.js` and `web/study.js` to display `p(recall)`, coverage applicability (`in_range` / `limited_support` / `outside_training`), SHAP-style bookend additive log-odds contributions, an **interactive log-time (`1m` to `30d`) SVG forgetting-curve scrubber**, and a **LineUp SVG slopegraph + table** comparing **ML priority vs. due-date order**. A fast native-scroll standalone page (`web/showcase.html`) also lets visitors flip a live demo card, inspect Duolingo benchmark metrics, and experiment with a full `Study.explain()` recall-curve playground.
+- **Google Material 3 Expressive UX & Zero-Dependency Spring Physics:** Tonal Daylight (`#F0F4F9` / Google Cobalt `#0B57D0` / Gemini Iris `#5B38B5`) and WCAG-verified *Gemini Midnight* dark themes paired with `Roboto Flex` + `Source Serif 4`, a custom vanilla JS damped harmonic oscillator engine (`web/motion.js`) driving shared-element gliding pills, elastic swipe snap-back, ripple state layers, geometric celebration bursts, and an `IntersectionObserver`-gated 2.5D explanation band (with full `prefers-reduced-motion` support). Includes 160 built-in cards (40 starter + 120 A1/A2/B1), RU -> DE and DE -> RU directions, no-spoiler DaF gender highlighting (`der` / `die` / `das`), optional article drill, `ä ö ü ß` character buttons, keyboard shortcuts (`Space`, `1`/`2`, `R`, `I`, `Ctrl+Z`), custom collections, **bulk CSV/TSV word import**, and backward-compatible JSON backup.
 - **Bundled & Wiktionary pronunciation:** 80 local Piper/Thorsten WAV recordings for starter words and examples, on-demand German Wiktionary/Wikimedia audio for other words, and device speech-synthesis fallback.
 - **Offline PWA:** Includes `web/manifest.webmanifest`, icons, and a Service Worker (`web/sw.js`) that precaches the app shell and bundled starter audio for offline study.
 

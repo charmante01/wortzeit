@@ -1,10 +1,13 @@
 "use strict";
 
-const CACHE_NAME = "wortzeit-google-v2";
+const CACHE_NAME = "wortzeit-google-v3";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./showcase.html",
+  "./showcase.css",
+  "./showcase.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.png",
@@ -55,13 +58,14 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
+    const navTarget = url.pathname.endsWith("/showcase.html") ? "./showcase.html" : "./index.html";
     event.respondWith(
-      caches.match("./index.html").then(cached =>
+      caches.match(navTarget).then(cached =>
         fetch(request)
           .then(response => {
             if (response && response.ok) {
               const copy = response.clone();
-              caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
+              caches.open(CACHE_NAME).then(cache => cache.put(navTarget, copy));
             }
             return response;
           })

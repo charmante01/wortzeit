@@ -10,13 +10,13 @@ Open `web/index.html` directly, or start a local static server from the reposito
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Then open [http://127.0.0.1:8000/web/](http://127.0.0.1:8000/web/).
+Then open [http://127.0.0.1:8000/web/](http://127.0.0.1:8000/web/) for the flashcard trainer or [http://127.0.0.1:8000/web/showcase.html](http://127.0.0.1:8000/web/showcase.html) for the interactive ML model showcase.
 
 ## Study controls and features
 
 - **Directions:** Switch between **RU -> DE** and **DE -> RU** at the top of the study screen. Each card tracks a separate review history per translation direction.
-- **Reveal, audio & shortcuts:** Click/tap the card or press `Space` to flip. Swipe left, press `ArrowLeft`, or press `1` for missed; swipe right, press `ArrowRight`, or press `2` for remembered. Press `R` to replay German word audio and `I` to toggle the ML Inspector. Each grading button displays the next scheduled interval.
-- **Editorial Light & Dark themes:** Switch between the Bauhaus architectural porcelain light theme and the APCA-verified *Berlin Midnight* dark reading theme from the top-bar toggle (stored separately under `wortzeit:theme` without affecting backup exports).
+- **Reveal, audio & shortcuts:** Click/tap the card or press `Space` to flip. Swipe left, press `ArrowLeft`, or press `1` for missed; swipe right, press `ArrowRight`, or press `2` for remembered. Press `R` to replay German word audio (with a live 4-bar equalizer indicator) and `I` to toggle the ML Studio. Each grading button displays the next scheduled interval.
+- **Material 3 Expressive Light & Dark themes + Vanilla Spring Physics:** Switch between the Daylight Cobalt & Iris theme and the *Gemini Midnight* dark theme from the top-bar toggle (stored separately under `wortzeit:theme` without affecting backup exports). An original zero-dependency physics module (`web/motion.js`) powers shared-element gliding pills, elastic velocity-driven swipe snap-back, coordinate ripples, and geometric celebration bursts while fully honoring `prefers-reduced-motion`.
 - **Undo & inline editing:** Click **Отменить** or press `Ctrl+Z` to undo the latest review from today. Cards can be edited or marked as already known directly from the study screen.
 - **Deck library:** Includes 160 built-in cards (40 starter cards plus 120 level cards split evenly across A1, A2, and B1) with DaF gender color coding (`der` blue, `die` crimson, `das` pine-teal, `pl.` ochre) across the dictionary list, custom cards, and custom study collections.
 
@@ -26,8 +26,9 @@ The expandable **Почему эта карточка?** panel below the study c
 
 - **Recall probability and coverage status:** Displays the predicted recall probability `p(recall)`, applicability status (`in_range`, `limited_support`, or `outside_training`), and any active coverage flags (such as cold start, fewer than 3 reviews, rare interval, or uncommon word length / part of speech).
 - **Additive log-odds breakdown:** Breaks the prediction into the intercept and per-feature log-odds contributions (`history_correct`, `history_wrong`, `history_accuracy_smoothed`, `history_seen`, elapsed time, word length, and part of speech).
-- **Forgetting curve:** Plots the model's predicted recall probability from 1 minute to 30 days on a log-hours axis, marking the card's current elapsed interval. For cold-start cards without history, the panel clearly labels the curve as an illustrative preview rather than an active forecast.
-- **Queue preview (ML priority vs. due-date order):** Shows all currently due cards side by side, comparing the active interleaved ML order against plain due-date order with rank shifts (`↑` / `↓`), `p(recall)`, and queue mode (`ML` vs. `Дата`).
+- **Interactive forgetting-curve scrubber:** Plots the model's predicted recall probability from 1 minute to 30 days on a logarithmic time axis, marks the card's current elapsed interval, and lets the learner scrub across any horizon (`1m` to `30d`) to inspect live `Study.assess()` forecasts. For cold-start cards without history, the panel clearly labels the curve as an illustrative preview.
+- **LineUp SVG slopegraph & queue table (ML priority vs. due-date order):** Visualizes rank promotions and demotions with smooth Bézier connectors alongside a detailed table of currently due cards comparing the active interleaved ML order against plain due-date order (`↑` / `↓`, `p(recall)`, and `ML` vs. `Дата`).
+- **Standalone ML showcase (`web/showcase.html`):** Fast native-scroll companion page linked from the app featuring a live demo flashcard, no-spoiler DaF gender illustration, Duolingo test-set benchmark bars, an interactive `Study.explain()` recall-curve playground with presets and sliders, 1:1 queue interleaving overview, and a full model specification dialog.
 
 ## Article practice, umlaut helper, and bulk CSV/TSV import
 
@@ -61,8 +62,8 @@ After flipping a card (or directly on the German front), you can play the German
 
 Wortzeit ships with a Web App Manifest (`manifest.webmanifest`), app icons (`icons/icon.svg`, `icons/icon-192.png`, `icons/icon-512.png`), and a Service Worker (`sw.js`) registered on `http:` / `https:` origins:
 
-- Precaches the application shell, built-in decks, model parameters, and all 80 bundled starter audio files for offline sessions.
-- Uses cache-first serving for same-origin static assets and passes external Wiktionary/Wikimedia lookups directly to the network without caching third-party media.
+- Precaches the application shell (including `showcase.html`), built-in decks, model parameters, and all 80 bundled starter audio files for offline sessions.
+- Uses network-first serving with cache fallback for same-origin HTML/CSS/JS/manifest assets (preventing stale shell mismatches across updates), cache-first for bundled audio/images/icons, and passes external Wiktionary/Wikimedia lookups directly to the network without caching third-party media.
 - Displays the current online/offline status in the sidebar without interrupting local `localStorage` persistence.
 
 ## Progress storage and JSON backup

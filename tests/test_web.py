@@ -28,9 +28,15 @@ def test_web_index_assets_and_starter_audio_exist():
         "profile-state.js",
         "motion.js",
         "app.js",
+        "showcase.html",
     ):
         assert asset in html, f"web/index.html missing reference to {asset}"
         assert (WEB / asset).is_file(), f"Missing web asset: {asset}"
+
+    showcase_html = (WEB / "showcase.html").read_text(encoding="utf-8")
+    for asset in ("showcase.css", "showcase.js", "model-parameters.js", "study.js", "motion.js"):
+        assert asset in showcase_html, f"web/showcase.html missing reference to {asset}"
+        assert (WEB / asset).is_file(), f"Missing showcase asset: {asset}"
 
     # 40 starter cards * 2 recordings (word + example) = 80 bundled WAV files
     for idx in range(1, 41):

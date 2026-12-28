@@ -40,6 +40,7 @@ test('all web JavaScript files including Service Worker pass node --check syntax
     'motion.js',
     'profile-state.js',
     'pronunciation.js',
+    'showcase.js',
     'study.js',
     'sw.js',
   ];

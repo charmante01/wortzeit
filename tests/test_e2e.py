@@ -259,6 +259,24 @@ def test_wortzeit_e2e_user_journeys(web_server: str, tmp_path: Path):
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
+        # 9. Standalone responsive ML Showcase (demo card flip, live Study.explain() playground, spec dialog, mobile fit)
+        page.set_viewport_size({"width": 1280, "height": 900})
+        page.goto(f"{web_server}/showcase.html", wait_until="networkidle")
+        expect(page.locator("#hero-demo-card")).to_be_visible()
+        page.locator("#hero-demo-card").click()
+        expect(page.locator("#hero-demo-card")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#demo-word")).to_contain_text("die Wohnung")
+        page.locator('input[name="pg-preset"][value="fresh"]').check()
+        expect(page.locator("#pg-status-text")).to_contain_text("outside_training")
+        page.locator('input[name="pg-preset"][value="steady"]').check()
+        expect(page.locator("#pg-status-text")).to_contain_text("in_range")
+        page.locator("#open-model-spec").click()
+        expect(page.locator("#model-spec-dialog")).to_be_visible()
+        page.locator("#close-model-spec").click()
+        expect(page.locator("#model-spec-dialog")).to_be_hidden()
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
         browser.close()
 
     assert errors == [], f"Unexpected browser errors during E2E run: {errors}"

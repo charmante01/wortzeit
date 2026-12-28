@@ -394,6 +394,22 @@ h1, h2, h3, p { margin: 0; }
   background: var(--status-ok);
 }
 .connection-note.is-offline .status-dot { background: var(--status-offline); }
+.showcase-nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background-color: var(--paper);
+  color: var(--accent-ink);
+  font-size: var(--text-meta);
+  font-weight: 680;
+  white-space: nowrap;
+  transition: background-color 180ms var(--spring-effects), border-radius 280ms var(--spring-fast-spatial);
+}
+.showcase-nav-link:hover { background-color: var(--accent-tint); }
+.showcase-nav-link:active { border-radius: 14px; }
 .theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -1268,7 +1284,23 @@ kbd {
 .story-shape { position: absolute; opacity: 0.13; }
 .story-shape.shape-clover { top: 20px; right: 28px; color: var(--iris); }
 .story-shape.shape-arch { bottom: -6px; right: 32px; color: var(--accent); opacity: 0.11; }
-.story-head { display: grid; gap: 8px; max-width: 60ch; }
+.story-head { display: grid; gap: 10px; }
+.story-head-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 20px; }
+.story-showcase-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background-color: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: var(--text-ui);
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 160ms var(--spring-effects), gap 240ms var(--spring-fast-spatial);
+}
+.story-showcase-link:hover { background-color: var(--surface-hover); gap: 10px; }
 .story-head h2 {
   font-size: clamp(22px, 2.4vw, 30px);
   font-weight: 760;
@@ -1530,7 +1562,7 @@ textarea {
 @media (max-width: 1079px) {
   .study-layout { grid-template-columns: 1fr; max-width: 720px; margin-inline: auto; gap: 22px; }
   .study-header, .progress-shell, .ml-story-band { max-width: 720px; margin-inline: auto; }
-  .connection-note { display: none; }
+  .connection-note, .showcase-nav-link { display: none; }
   .story-pipeline { grid-template-columns: 1fr; gap: 16px; }
 }
 
